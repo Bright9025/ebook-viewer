@@ -41,6 +41,7 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - 🧭 **Library actions** – Hover a book to reveal “···”, or right-click it, for details, export and delete.
 - ☑️ **Bulk actions** – Enter selection mode on the library page to export or delete multiple books.
 - 🎨 **Appearance** – Light / dark / system / sunrise-sunset auto; configurable reading fonts and annotation colors, font import and reset-to-default.
+- 🔤 **Chinese quotes** – Optionally display “ ” as 「 」 in the reader; this only changes the rendered text, not the EPUB.
 - 🏷️ **Duplicate imports** – Importing books with the same title shows `Title-1`, `Title-2`, etc.
 - 🌗 **Reading theme** – Switch the UI and book typography together, follow the system, or use local sunrise/sunset times.
 - 🪟 **Resizable window** – Re-paginate when the window, font size or margins change, keeping the previous anchor sentence on the current page without reloading the book.
@@ -279,6 +280,7 @@ Open settings from the gear on the library page:
 - The sun/moon button cycles light → dark → auto; auto mode shows a small `A` badge.
 - **Reading fonts**: 4 built-ins (Source Han Serif, Songti, Kaiti, Heiti) plus local `.ttf` / `.otf` / `.woff` / `.woff2` imports; imported fonts can be removed.
 - **Annotation colors**: edit each color and label, add or remove colors; the selection menu and note dialog only show the current palette, with at least one color.
+- **Chinese quotes**: optionally render “ ” as 「 」 in the reader without modifying the original EPUB.
 - **Reset defaults**: restores theme, fonts, annotation colors and other preferences without deleting books, annotations or bookmarks.
 
 ## 🔄 Automatic Updates
