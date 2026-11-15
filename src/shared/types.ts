@@ -68,6 +68,7 @@ export interface ReaderSettings {
   lineHeight: number
   margin: number
   justify: boolean
+  cornerQuotes: boolean
 }export interface StealthSettings {
   opacity: number
   hideImages: boolean

@@ -61,6 +61,12 @@ async function setFont(font: ReaderFont): Promise<void> {
   await store.updateSettings({ reader: { ...store.settings.reader, font } })
 }
 
+async function toggleCornerQuotes(): Promise<void> {
+  await store.updateSettings({
+    reader: { ...store.settings.reader, cornerQuotes: !store.settings.reader.cornerQuotes }
+  })
+}
+
 async function importFont(): Promise<void> {
   try {
     const font = await window.api.fonts.import()
@@ -217,6 +223,26 @@ function installUpdate(): void {
               </div>
             </div>
             <p class="font-sample" :style="{ fontFamily: fontSample }">山窗读书，风过竹林。</p>
+          </section>
+
+          <section class="settings-section">
+            <h3>文字显示</h3>
+            <div class="quote-toggle-row">
+              <div>
+                <strong>中文引号「」</strong>
+                <p>将阅读器中的 “ ” 显示为 「 」。只改变显示，不修改原始 EPUB。</p>
+              </div>
+              <button
+                class="setting-switch"
+                :class="{ active: store.settings.reader.cornerQuotes }"
+                type="button"
+                role="switch"
+                :aria-checked="store.settings.reader.cornerQuotes"
+                @click="toggleCornerQuotes"
+              >
+                <span />
+              </button>
+            </div>
           </section>
 
           <section class="settings-section">
@@ -563,6 +589,56 @@ function installUpdate(): void {
   height: 30px;
   padding: 0 12px;
   font-size: 11px;
+}
+
+.quote-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 0;
+}
+
+.quote-toggle-row strong {
+  display: block;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quote-toggle-row p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.setting-switch {
+  width: 42px;
+  height: 24px;
+  flex: none;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background 0.2s var(--ease);
+}
+
+.setting-switch span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s var(--ease);
+}
+
+.setting-switch.active {
+  background: var(--accent);
+}
+
+.setting-switch.active span {
+  transform: translateX(18px);
 }
 
 .reset-confirm {

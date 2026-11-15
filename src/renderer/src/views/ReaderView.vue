@@ -87,6 +87,50 @@ watch(
   { deep: true }
 )
 
+const quoteOriginals = new WeakMap<Text, string>()
+
+function applyCornerQuoteDisplay(doc: Document, enabled: boolean): void {
+  const root = doc.body ?? doc.documentElement
+  if (!root) return
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const tag = node.parentElement?.tagName
+      if (tag && /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/i.test(tag)) return NodeFilter.FILTER_REJECT
+      return NodeFilter.FILTER_ACCEPT
+    }
+  })
+  let node = walker.nextNode() as Text | null
+  while (node) {
+    const current = node.nodeValue ?? ''
+    if (enabled) {
+      if (!quoteOriginals.has(node)) quoteOriginals.set(node, current)
+      const original = quoteOriginals.get(node) ?? current
+      if (original.includes('“') || original.includes('”')) {
+        node.nodeValue = original.replace(/“/g, '「').replace(/”/g, '」')
+      }
+    } else {
+      const original = quoteOriginals.get(node)
+      if (original !== undefined) {
+        node.nodeValue = original
+        quoteOriginals.delete(node)
+      }
+    }
+    node = walker.nextNode() as Text | null
+  }
+}
+
+watch(
+  () => store.settings.reader.cornerQuotes,
+  async (enabled) => {
+    const instance = rendition.value
+    if (!instance) return
+    for (const contents of instance.getContents() as unknown as Array<{ document?: Document }>) {
+      if (contents.document) applyCornerQuoteDisplay(contents.document, enabled)
+    }
+    await restoreAfterResize()
+  }
+)
+
 watch(
   () => store.theme,
   () => {
@@ -169,6 +213,9 @@ async function openBook(): Promise<void> {
       allowScriptedContent: false
     })
     rendition.value = instance
+    instance.hooks.content.register((contents: any) => {
+      if (contents?.document) applyCornerQuoteDisplay(contents.document, store.settings.reader.cornerQuotes)
+    })
     applyReaderTheme()
 
     const savedCfi = sourceBook.value.progress.cfi

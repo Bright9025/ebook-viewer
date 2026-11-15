@@ -5,7 +5,8 @@ export const defaultReaderSettings: ReaderSettings = {
   fontSize: 18,
   lineHeight: 1.8,
   margin: 56,
-  justify: true
+  justify: true,
+  cornerQuotes: false
 }
 
 export const defaultStealthSettings: StealthSettings = {
