@@ -808,7 +808,7 @@ function relativeTime(book: Book): string {
 
 .hero-copy h1 {
   font-family: var(--font-headline);
-  font-size: clamp(46px, 5.15vw, 66px);
+  font-size: clamp(56px, 6.25vw, 80px);
   line-height: 1.08;
   font-weight: 400;
   letter-spacing: 0.01em;
