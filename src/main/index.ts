@@ -17,17 +17,17 @@ import {
   showMain
 } from './windows'
 
-// Keep Chromium's profile next to the executable: some Windows sessions and
-// security products crash when Chromium initializes a profile under %APPDATA%.
-// The actual store lives in a separate per-user folder so installing an update
-// cannot remove the library, books, annotations or reading progress.
-const chromiumDataDir = app.isPackaged
-  ? join(dirname(process.execPath), 'data')
-  : join(app.getAppPath(), '.data')
+// Keep Chromium's profile in LocalAppData (it is disposable and must not sit in
+// the install directory where an update replaces files). The book store lives
+// beside the executable; the NSIS updater backs it up and restores it around
+// every install, so updates keep the user's books and progress.
 const localAppData = process.env.LOCALAPPDATA || app.getPath('appData')
+const chromiumDataDir = app.isPackaged
+  ? join(localAppData, 'Ebook Viewer', 'chromium')
+  : join(app.getAppPath(), '.data')
 const storeDataDir =
   process.env.EBOOK_USER_DATA ||
-  (app.isPackaged ? join(localAppData, 'Ebook Viewer') : chromiumDataDir)
+  (app.isPackaged ? join(dirname(process.execPath), 'data') : chromiumDataDir)
 
 if (process.env.EBOOK_USER_DATA || chromiumDataDir) {
   try {
@@ -109,29 +109,39 @@ async function bootstrap(): Promise<void> {
 
 async function migrateLegacyStore(): Promise<void> {
   if (process.env.EBOOK_USER_DATA || !app.isPackaged) return
+  // The current installed app keeps its store in LocalAppData. Copy that store
+  // once into the install directory; later app starts compare mtimes so a
+  // newer install-directory store is never overwritten by the old backup.
+  const source = join(localAppData, 'Ebook Viewer')
+  if (source === storeDataDir || !existsSync(join(source, 'data.json'))) return
   const targetData = join(storeDataDir, 'data.json')
-  if (existsSync(targetData)) return
-  const candidates = [
-    join(dirname(process.execPath), 'data'),
-    join(localAppData, 'Programs', 'Ebook Viewer', 'data'),
-    join(localAppData, 'Programs', 'ebook-viewer', 'data'),
-    join(app.getPath('appData'), 'ebook-viewer')
-  ]
-  for (const source of candidates) {
-    if (source === storeDataDir || !existsSync(join(source, 'data.json'))) continue
+  let shouldCopy = !existsSync(targetData)
+  if (!shouldCopy) {
     try {
-      await fs.mkdir(storeDataDir, { recursive: true })
-      await fs.copyFile(join(source, 'data.json'), targetData)
-      for (const directory of ['books', 'fonts', 'exports']) {
-        const from = join(source, directory)
-        if (!existsSync(from)) continue
-        await fs.cp(from, join(storeDataDir, directory), { recursive: true, force: false })
-      }
-      console.info('[app] migrated legacy store from', source)
-      return
-    } catch (error) {
-      console.warn('[app] failed to migrate legacy store', source, error)
+      const [sourceInfo, targetInfo] = await Promise.all([
+        fs.stat(join(source, 'data.json')),
+        fs.stat(targetData)
+      ])
+      shouldCopy = sourceInfo.mtimeMs > targetInfo.mtimeMs
+    } catch {
+      shouldCopy = true
     }
+  }
+  if (!shouldCopy) return
+  try {
+    await fs.mkdir(storeDataDir, { recursive: true })
+    await fs.copyFile(join(source, 'data.json'), targetData)
+    if (existsSync(join(source, 'update-state.json'))) {
+      await fs.copyFile(join(source, 'update-state.json'), join(storeDataDir, 'update-state.json'))
+    }
+    for (const directory of ['books', 'fonts', 'exports']) {
+      const from = join(source, directory)
+      if (!existsSync(from)) continue
+      await fs.cp(from, join(storeDataDir, directory), { recursive: true, force: true })
+    }
+    console.info('[app] migrated store from LocalAppData to install directory')
+  } catch (error) {
+    console.warn('[app] failed to migrate store from LocalAppData', error)
   }
 }
 

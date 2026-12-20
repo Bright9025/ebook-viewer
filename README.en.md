@@ -186,24 +186,33 @@ If a hotkey is occupied by another application, the settings panel reports it. H
 
 ## 🗂️ Data Location
 
-The app stores data next to the executable in a portable `data/` directory:
+The book store lives in `data/` inside the program directory; disposable Chromium cache is kept separately:
 
 - Development: `ebook-viewer/.data/`
-- Installed / portable: `%LOCALAPPDATA%\Ebook Viewer\`
-- Chromium profile: still next to the executable in `data/` (safe to lose on update)
+- Installed: `<install directory>\data\` (for example `D:\Tool\EbookViewer\EbookViewerCore\data\`)
+- Portable: `<extracted directory>\data\`
+- Chromium profile: `%LOCALAPPDATA%\Ebook Viewer\chromium\` (safe to rebuild; no library data)
 
 Contents:
 
-- `data.json` – library, settings, bookmarks and reading progress
+- `data.json` – library, settings, bookmarks, reading progress, groups and manual order
 - `books/` – imported EPUB copies
 - `fonts/` – imported local reading fonts
 - `exports/` – fallback destination when a selected export folder is blocked
+- `update-state.json` – pending-update state
 
-When upgrading from v1.0.2 to v1.0.3 / v1.0.4 / v1.0.5, the installer copies the old install folder's `data/` into `%LOCALAPPDATA%\Ebook Viewer\` before removing it; a first-launch migration also handles older portable copies.
+**How updates preserve `data/`**
 
-Override the location with the `EBOOK_USER_DATA` environment variable.
+1. NSIS `customInit` backs up `data.json`, `update-state.json`, `books/`, `fonts/` and `exports/` from `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before the old uninstaller runs.
+2. The old uninstaller removes the install directory.
+3. After the new program files are installed, `customInstall` restores `<install directory>\data\` from the backup and removes the backup.
+4. Automatic updates always install into the current program directory; manual overwrite updates copy only program files and leave `data/` untouched.
 
-> Chromium initialization deliberately avoids `%APPDATA%` (`0xC0000005` crashes in some Windows sessions/security products). Library data uses a separate writable per-user folder so updates can preserve it.
+On the first launch after switching from the old `%LOCALAPPDATA%\Ebook Viewer\` store, the app copies that store into `<install directory>\data\`; it never overwrites a newer install-directory store.
+
+Override the location with the `EBOOK_USER_DATA` environment variable (for tests).
+
+> Chromium deliberately avoids `%APPDATA%`; `%LOCALAPPDATA%\Ebook Viewer\chromium\` holds only cache. Uninstalling the app removes `data/` with the install directory; back it up if you want to keep it.
 
 ## 🧠 Technical Notes
 
@@ -290,7 +299,7 @@ Open settings from the gear on the library page:
 - Installed builds check GitHub Releases on startup but **never download or install automatically**.
 - The first launch only records an available version; the **next launch asks** whether to download it.
 - After download, the app asks again before restarting; quitting does not install automatically.
-- Updates use the original install location stored in the registry and do not move the program directory.
+- Updates keep using the current program directory; the NSIS updater backs up and restores `data/` inside that directory.
 - Packages come from GitHub Releases and are hash-verified by electron-updater.
 - Settings → **Application Updates** offers manual check, download and restart actions.
 - Portable builds should download the new archive from GitHub Releases manually.

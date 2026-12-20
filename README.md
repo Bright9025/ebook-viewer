@@ -186,24 +186,35 @@ release/
 
 ## 🗂️ 数据位置
 
-书库数据与 Chromium 临时配置分开放置，安装更新不会再覆盖书籍和进度：
+书库数据放在程序目录下的 `data/`，与 Chromium 可重建缓存分开：
 
 - 开发时：`ebook-viewer/.data/`
-- 安装版 / 解压版：`%LOCALAPPDATA%\Ebook Viewer\`
-- Chromium 配置：仍放在程序旁边的 `data/`，更新时丢失也没有关系
+- 安装版：`<安装目录>\data\`（例如 `D:\Tool\EbookViewer\EbookViewerCore\data\`）
+- 解压版：`<解压目录>\data\`
+- Chromium 配置：`%LOCALAPPDATA%\Ebook Viewer\chromium\`（可重建，不承载业务数据）
 
 其中：
 
-- `data.json`：书库、设置、书签、阅读进度
+- `data.json`：书库、设置、书签、阅读进度、分组、手动排序
 - `books/`：导入时复制的 EPUB 文件
 - `fonts/`：导入的本地阅读字体
 - `exports/`：导出目录被系统权限拦截时的回退位置
+- `update-state.json`：更新提示状态
 
-从 v1.0.2 升级到 v1.0.3 / v1.0.4 / v1.0.5 时，安装器会先把旧安装目录 `data/` 中的书库复制到 `%LOCALAPPDATA%\Ebook Viewer\`，应用首次启动时也会再做一次兜底迁移。
+**更新时如何保留 `data/`**
 
-可用环境变量 `EBOOK_USER_DATA` 覆盖数据目录。
+1. NSIS `customInit` 在旧版本卸载前，把 `<安装目录>\data\` 中的
+   `data.json`、`update-state.json`、`books/`、`fonts/`、`exports/` 备份到
+   `%LOCALAPPDATA%\Ebook Viewer\update-backup\`；
+2. 旧版卸载器删除安装目录；
+3. 新版程序文件安装完成后，`customInstall` 从备份恢复 `<安装目录>\data\`，再删除备份；
+4. 自动更新始终安装回当前程序目录；手动覆盖更新只复制程序文件，不会动 `data/`。
 
-> Chromium 配置仍不使用 `%APPDATA%`：部分 Windows 会话或安全软件环境下会崩溃（`0xC0000005`）；书籍数据使用独立的可写目录，兼顾稳定性和升级安全。
+当前安装版从旧的 `%LOCALAPPDATA%\Ebook Viewer\` 数据目录迁移到安装目录时，应用首次启动会把旧数据复制到 `<安装目录>\data\`；目标已有更新的数据时不会覆盖。
+
+可用环境变量 `EBOOK_USER_DATA` 覆盖数据目录（测试用）。
+
+> Chromium 配置不使用 `%APPDATA%`；`%LOCALAPPDATA%\Ebook Viewer\chromium\` 只放缓存。卸载应用时 `data/` 随安装目录处理；需要保留请先备份。
 
 ## 🧠 技术实现
 
@@ -290,7 +301,7 @@ release/
 - 安装版启动后检查 GitHub Releases，但**不会自动下载或安装**；
 - 第一次打开只记录可用的新版本，**第二次打开才提示**是否下载；
 - 下载完成后再次询问是否重启安装，退出应用不会自动安装；
-- 更新沿用注册表中的原安装目录，不会移动程序目录；
+- 更新固定使用当前程序所在目录，不移动程序目录；NSIS 更新会先备份并恢复安装目录下的 `data/`；
 - 更新包来自 GitHub Releases，并使用 electron-updater 校验哈希；
 - 设置 →「应用更新」可以手动检查、下载和重启安装；
 - 便携版请从 GitHub Releases 手动下载新压缩包。
