@@ -6,22 +6,23 @@
 
 一个专注阅读本身的本地 EPUB 阅读器：书库、目录、书签、明亮 / 暗黑主题，以及一个可以随时呼出、随桌面颜色隐身的「摸鱼模式」。
 
-> 当前版本：**v1.0.5** · [GitHub Releases](https://github.com/Bright9025/ebook-viewer/releases)
+> 当前版本：**v1.0.6** · [GitHub Releases](https://github.com/Bright9025/ebook-viewer/releases)
 
 </div>
 
-## 🆕 v1.0.5 更新
+## 🆕 v1.0.6 更新
 
-- **更新不再静默**：首次打开只检查版本并记录，第二次打开才提示是否下载；下载完成后再次询问是否重启安装，退出应用不会自动安装。
-- **更新保持原安装目录**：自动更新使用当前程序所在目录，不移动程序目录，也不修改用户书库目录。
-- 更新提示会说明来源（GitHub Releases）和完整性校验，书库、书籍和进度不会被改动。
-- v1.0.4 的提示式更新与 v1.0.3 的数据迁移保持不变。
+- **数据放回安装目录**：书库、设置、书籍、字体、分组和进度保存在 `<安装目录>\data\`；Chromium 缓存独立放在 `%LOCALAPPDATA%\Ebook Viewer\chromium\`。
+- **更新不再覆盖书库**：NSIS 更新前把 `<安装目录>\data\` 备份到 `%LOCALAPPDATA%\Ebook Viewer\update-backup\`，安装新程序后再恢复；自动更新固定安装回当前程序目录。
+- **旧数据双重迁移**：安装器 `customInstall` 会把旧的 `%LOCALAPPDATA%\Ebook Viewer\` 数据迁移到 `<安装目录>\data\`；应用首次启动还会做一次兜底迁移（目标已有更新数据时不覆盖）。
+- **书架分组与手动排序**：支持分组、批量移动、手动拖拽排序；设置中可开启「允许一本书加入多个分组」。
+- **中文引号**：设置中可把 “ ” 显示为 「 」；只影响显示，不修改 EPUB。
+- 保留 v1.0.5 的提示式更新：第一次发现只记录，下一次启动询问，下载和安装都需要确认，不静默安装、不移动安装目录。
 
-### v1.0.3 主要更新
+### v1.0.5 主要更新
 
-- 书库数据迁移到 `%LOCALAPPDATA%\Ebook Viewer\`，安装更新不再覆盖书籍和进度；
-- 安装器在升级前备份旧 `data/`，首次启动还有兜底迁移；
-- 接入 `electron-updater`，设置中提供手动检查更新。
+- 更新提示改为应用内弹窗；退出应用不自动安装；
+- 增加中文引号显示开关。
 
 ### v1.0.2 主要更新
 
@@ -135,31 +136,36 @@ npm run dev:secure
 ```bash
 npm run build        # 编译 main / preload / renderer 到 out/
 npm run start        # 预览生产构建（带 --noSandbox）
-npm run pack         # 生成 release/win-unpacked
-npm run dist         # 生成 NSIS 安装包（需要额外打包组件）
+npm run pack         # 生成 release/v<版本>/win-unpacked
+npm run dist         # 生成 NSIS 安装包并按版本归档到 release/v<版本>/
 ```
 
-`release/win-unpacked` 里的双击入口是 **`Ebook Viewer.exe`**：它是一个小启动器，会带 `--no-sandbox` 拉起同目录的 **`EbookViewerCore.exe`**（Electron 主体）。不要只复制其中一个文件，整个目录一起使用。
+`release/v<版本>/win-unpacked` 里的双击入口是 **`Ebook Viewer.exe`**：它是一个小启动器，会带 `--no-sandbox` 拉起同目录的 **`EbookViewerCore.exe`**（Electron 主体）。不要只复制其中一个文件，整个目录一起使用。
 
 `启动 Ebook Viewer.cmd` 是等价的命令行入口。
 
-打包后的 `release/` 目录结构：
+打包产物按版本归档，`release/` 根目录不再散放各版本文件：
 
 ```text
 release/
-├── win-unpacked/                 # 便携版目录
-│   ├── Ebook Viewer.exe          # 双击入口（启动器）
-│   ├── EbookViewerCore.exe       # Electron 主体
-│   ├── 启动 Ebook Viewer.cmd
-│   └── data/                     # Chromium 配置（书库数据不在这里）
-├── Ebook-Viewer-1.0.5-x64.exe    # NSIS 安装包
-├── Ebook-Viewer-1.0.5-x64.exe.blockmap
-├── Ebook-Viewer-v1.0.5-x64-portable.zip
-├── latest.yml
-└── builder-debug.yml             # electron-builder 调试信息（可忽略）
+├── v1.0.5/
+│   ├── Ebook-Viewer-1.0.5-x64.exe
+│   ├── Ebook-Viewer-1.0.5-x64.exe.blockmap
+│   └── Ebook-Viewer-v1.0.5-x64-portable.zip
+└── v1.0.6/
+    ├── win-unpacked/                 # 当前版本便携目录
+    │   ├── Ebook Viewer.exe          # 双击入口（启动器）
+    │   ├── EbookViewerCore.exe       # Electron 主体
+    │   ├── 启动 Ebook Viewer.cmd
+    │   └── data/                     # 首次启动后生成书库数据；更新时备份/恢复
+    ├── Ebook-Viewer-1.0.6-x64.exe    # NSIS 安装包
+    ├── Ebook-Viewer-1.0.6-x64.exe.blockmap
+    ├── Ebook-Viewer-v1.0.6-x64-portable.zip
+    ├── latest.yml
+    └── builder-debug.yml             # electron-builder 调试信息（可忽略）
 ```
 
-发布到 GitHub Release 时，上传 `Ebook-Viewer-1.0.5-x64.exe` 和 `Ebook-Viewer-v1.0.5-x64-portable.zip` 即可；`blockmap`、`latest.yml` 是安装器/自动更新辅助文件，可按需上传。
+发布到 GitHub Release 时，从 `release/v<版本>/` 上传安装包、便携版 zip、`latest.yml` 和 `.blockmap`；`npm run dist` 会自动归档当前版本。
 
 ## 📚 使用
 
@@ -208,9 +214,12 @@ release/
    `%LOCALAPPDATA%\Ebook Viewer\update-backup\`；
 2. 旧版卸载器删除安装目录；
 3. 新版程序文件安装完成后，`customInstall` 从备份恢复 `<安装目录>\data\`，再删除备份；
-4. 自动更新始终安装回当前程序目录；手动覆盖更新只复制程序文件，不会动 `data/`。
+4. 如果更新前没有安装目录数据（从 v1.0.3–v1.0.5 升级），`customInstall` 把旧的
+   `%LOCALAPPDATA%\Ebook Viewer\` 中的 `data.json`、`books/`、`fonts/`、`exports/`、`update-state.json`
+   迁移到 `<安装目录>\data\`（不含 `chromium/` 缓存）；
+5. 自动更新始终安装回当前程序目录；手动覆盖更新只复制程序文件，不会动 `data/`。
 
-当前安装版从旧的 `%LOCALAPPDATA%\Ebook Viewer\` 数据目录迁移到安装目录时，应用首次启动会把旧数据复制到 `<安装目录>\data\`；目标已有更新的数据时不会覆盖。
+应用首次启动也会检查旧的 `%LOCALAPPDATA%\Ebook Viewer\`：如果安装目录没有数据，或旧数据时间更新，就把旧数据复制到 `<安装目录>\data\`；目标已有更新数据时不会覆盖。安装器已迁移成功后，首次启动兜底不会再覆盖。
 
 可用环境变量 `EBOOK_USER_DATA` 覆盖数据目录（测试用）。
 

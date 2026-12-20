@@ -1,6 +1,6 @@
 {
   "name": "ebook-viewer",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "A focused EPUB reader with light/dark themes and a stealth reading overlay.",
   "main": "./out/main/index.js",
   "author": "Bright9025",
@@ -15,8 +15,8 @@
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test:e2e": "npm run build && node scripts/test/e2e.mjs",
-    "pack": "npm run build && electron-builder --win --dir",
-    "dist": "npm run build && electron-builder --win nsis",
+    "pack": "npm run build && electron-builder --win --dir && node scripts/release/organize.mjs",
+    "dist": "npm run build && electron-builder --win nsis && node scripts/release/organize.mjs",
     "postinstall": "node scripts/setup/ensure-electron.cjs"
   },
   "dependencies": {

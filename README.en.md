@@ -6,22 +6,23 @@
 
 A focused local EPUB reader with a library, table of contents, bookmarks, light/dark themes, and a transparent always-on-top “stealth” reading window that adapts to the desktop behind it.
 
-> Current version: **v1.0.5** · [GitHub Releases](https://github.com/Bright9025/ebook-viewer/releases)
+> Current version: **v1.0.6** · [GitHub Releases](https://github.com/Bright9025/ebook-viewer/releases)
 
 </div>
 
-## 🆕 What's New in v1.0.5
+## 🆕 What's New in v1.0.6
 
-- **No silent updates**: the first launch only checks and records an available version. The next launch asks whether to download it; after download, the app asks again before restarting. Quitting never installs automatically.
-- **Updates keep the original install directory**: the updater uses the current program directory, so program and library directories are not moved.
-- The prompt names the source (GitHub Releases) and checksum verification; library data, books and progress are untouched.
-- v1.0.4 prompt-based updating and v1.0.3 data migration remain.
+- **Library data back in the install directory**: books, settings, EPUB files, fonts, groups and progress live in `<install directory>\data\`; the disposable Chromium profile lives separately in `%LOCALAPPDATA%\Ebook Viewer\chromium\`.
+- **Updates preserve the library**: the NSIS updater backs up `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before upgrading and restores it after installing the new program files. Auto-updates always install back into the current program directory.
+- **Two migration paths**: the installer's `customInstall` migrates legacy `%LOCALAPPDATA%\Ebook Viewer\` data into `<install directory>\data\`, and the app also has a first-launch fallback migration that never overwrites newer install-directory data.
+- **Bookshelf groups and manual order**: groups, bulk moves and drag sorting; Settings can enable “Allow a book in multiple groups”.
+- **Chinese quotes**: optionally display “ ” as 「 」 without modifying the EPUB.
+- Keeps the v1.0.5 prompt-based updater: first launch records an update, the next launch asks, and download/install both require confirmation with no silent install or directory change.
 
-### v1.0.3 highlights
+### v1.0.5 highlights
 
-- Library data moved to `%LOCALAPPDATA%\Ebook Viewer\`, so updates no longer overwrite books or progress.
-- Installer backs up old `data/` before upgrading; first launch has a fallback migration.
-- `electron-updater` integration and a manual update check in Settings.
+- In-app update prompt; quitting never installs automatically.
+- Chinese quote display toggle.
 
 ### v1.0.2 highlights
 
@@ -135,31 +136,36 @@ npm run dev:secure
 ```bash
 npm run build        # Compile main / preload / renderer into out/
 npm run start        # Preview the production build (with --noSandbox)
-npm run pack         # Produce release/win-unpacked
-npm run dist         # Produce an NSIS installer (requires extra packaging components)
+npm run pack         # Produce release/v<version>/win-unpacked
+npm run dist         # Produce the NSIS installer and archive it under release/v<version>/
 ```
 
-The double-click entry in `release/win-unpacked` is **`Ebook Viewer.exe`**, a tiny launcher that starts **`EbookViewerCore.exe`** (the Electron app) with `--no-sandbox`. Keep the whole directory together; do not copy just one of the two executables.
+The double-click entry in `release/v<version>/win-unpacked` is **`Ebook Viewer.exe`**, a tiny launcher that starts **`EbookViewerCore.exe`** (the Electron app) with `--no-sandbox`. Keep the whole directory together; do not copy just one of the two executables.
 
 `启动 Ebook Viewer.cmd` is an equivalent command-line entry.
 
-The packaged `release/` directory looks like this:
+Packaged artifacts are grouped by version; the `release/` root no longer holds loose files from every version:
 
 ```text
 release/
-├── win-unpacked/                 # Portable build
-│   ├── Ebook Viewer.exe          # Double-click launcher
-│   ├── EbookViewerCore.exe       # Electron app
-│   ├── 启动 Ebook Viewer.cmd
-│   └── data/                     # Chromium profile (library data is not stored here)
-├── Ebook-Viewer-1.0.5-x64.exe    # NSIS installer
-├── Ebook-Viewer-1.0.5-x64.exe.blockmap
-├── Ebook-Viewer-v1.0.5-x64-portable.zip
-├── latest.yml
-└── builder-debug.yml             # electron-builder debug info (ignored)
+├── v1.0.5/
+│   ├── Ebook-Viewer-1.0.5-x64.exe
+│   ├── Ebook-Viewer-1.0.5-x64.exe.blockmap
+│   └── Ebook-Viewer-v1.0.5-x64-portable.zip
+└── v1.0.6/
+    ├── win-unpacked/                 # Current portable build
+    │   ├── Ebook Viewer.exe          # Double-click launcher
+    │   ├── EbookViewerCore.exe       # Electron app
+    │   ├── 启动 Ebook Viewer.cmd
+    │   └── data/                     # Created on first run; backed up/restored on update
+    ├── Ebook-Viewer-1.0.6-x64.exe    # NSIS installer
+    ├── Ebook-Viewer-1.0.6-x64.exe.blockmap
+    ├── Ebook-Viewer-v1.0.6-x64-portable.zip
+    ├── latest.yml
+    └── builder-debug.yml             # electron-builder debug info (ignored)
 ```
 
-For a GitHub Release, upload `Ebook-Viewer-1.0.5-x64.exe` and `Ebook-Viewer-v1.0.5-x64-portable.zip`; the blockmap and `latest.yml` are installer/auto-update helpers and optional.
+For a GitHub Release, upload the installer, portable zip, `latest.yml` and `.blockmap` from `release/v<version>/`; `npm run dist` archives the current version automatically.
 
 ## 📚 Usage
 
@@ -206,9 +212,10 @@ Contents:
 1. NSIS `customInit` backs up `data.json`, `update-state.json`, `books/`, `fonts/` and `exports/` from `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before the old uninstaller runs.
 2. The old uninstaller removes the install directory.
 3. After the new program files are installed, `customInstall` restores `<install directory>\data\` from the backup and removes the backup.
-4. Automatic updates always install into the current program directory; manual overwrite updates copy only program files and leave `data/` untouched.
+4. When there was no install-directory store before the update (upgrading from v1.0.3–v1.0.5), `customInstall` migrates `data.json`, `books/`, `fonts/`, `exports/` and `update-state.json` from `%LOCALAPPDATA%\Ebook Viewer\` into `<install directory>\data\` (excluding the `chromium/` cache).
+5. Automatic updates always install into the current program directory; manual overwrite updates copy only program files and leave `data/` untouched.
 
-On the first launch after switching from the old `%LOCALAPPDATA%\Ebook Viewer\` store, the app copies that store into `<install directory>\data\`; it never overwrites a newer install-directory store.
+The app's first launch also has a fallback migration from the old `%LOCALAPPDATA%\Ebook Viewer\` store: it copies when the install-directory store is missing or older, and never overwrites newer install-directory data. After a successful installer migration the fallback is a no-op.
 
 Override the location with the `EBOOK_USER_DATA` environment variable (for tests).
 
