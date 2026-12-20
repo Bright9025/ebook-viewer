@@ -15,6 +15,7 @@
 - **数据按类别拆分文件**：`books.json`（书库/封面/分组/排序）、`settings.json`（设置）、`annotations.json`（批注）、`bookmarks.json`（书签）、`progress.json`（阅读进度/最近阅读）各自独立原子写入。
 - 修改设置只写 `settings.json`，新增批注只写 `annotations.json`，书签只写 `bookmarks.json`，翻页只写 `progress.json`，避免重写整份书库和封面。
 - 某个数据文件损坏只备份并回退该类别，不会连带清空其他数据；旧版单文件 `data.json` 首次启动自动拆分并保留为 `data.v1.backup.json`。
+- **书架顶栏更清爽**：分组筛选、数量与筛选条件、选择和管理分组合并为一行；「我的书架」改用 Noto Sans SC 粗体无衬线标题，笔画粗细更均匀。
 - **数据放回安装目录**：书库、设置、书籍、字体、分组和进度保存在 `<安装目录>\data\`；Chromium 缓存独立放在 `%LOCALAPPDATA%\Ebook Viewer\chromium\`。
 - **更新不再覆盖书库**：NSIS 更新前把 `<安装目录>\data\` 备份到 `%LOCALAPPDATA%\Ebook Viewer\update-backup\`，安装新程序后再恢复；自动更新固定安装回当前程序目录；安装器和首次启动迁移同步支持拆分文件。
 - **旧数据双重迁移**：安装器 `customInstall` 会把旧的 `%LOCALAPPDATA%\Ebook Viewer\` 数据迁移到 `<安装目录>\data\`；应用首次启动还会做一次兜底迁移（目标已有更新数据时不覆盖）。

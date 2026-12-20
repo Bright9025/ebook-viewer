@@ -519,8 +519,8 @@ function relativeTime(book: Book): string {
         </div>
       </header>
 
-      <nav v-if="store.books.length || store.groups.length" class="group-bar" aria-label="书籍分组">
-        <div class="group-tabs">
+      <div v-if="store.books.length || store.groups.length" class="shelf-bar">
+        <nav class="group-tabs" aria-label="书籍分组">
           <button
             class="group-tab"
             :class="{ active: activeGroup === ALL_GROUP }"
@@ -553,12 +553,27 @@ function relativeTime(book: Book): string {
             <span>未分组</span>
             <small>{{ ungroupedCount }}</small>
           </button>
+        </nav>
+        <div class="shelf-tools">
+          <template v-if="store.books.length">
+            <span class="shelf-summary">
+              {{ filtered.length }} 本<template v-if="query"> · 筛选 “{{ query }}”</template
+              ><template v-if="activeGroup !== ALL_GROUP"> · {{ activeGroupName }}</template>
+            </span>
+            <span class="shelf-tip">
+              {{ sort === 'manual' ? '拖动书封调整顺序，松手后自动保存' : '拖动窗口边缘可自由调整阅读界面大小' }}
+            </span>
+            <button class="select-mode-button" :class="{ active: selecting }" type="button" @click="toggleSelecting">
+              <AppIcon v-if="!selecting" name="check" :size="13" />
+              {{ selecting ? '完成' : '选择' }}
+            </button>
+          </template>
+          <button class="group-manage-button" type="button" @click="groupManagerOpen = true">
+            <AppIcon name="settings" :size="13" />
+            管理分组
+          </button>
         </div>
-        <button class="group-manage-button" type="button" @click="groupManagerOpen = true">
-          <AppIcon name="settings" :size="13" />
-          管理分组
-        </button>
-      </nav>
+      </div>
 
       <section v-if="!store.books.length" class="empty-state">
         <div class="empty-art">
@@ -574,22 +589,6 @@ function relativeTime(book: Book): string {
       </section>
 
       <template v-else>
-        <div class="shelf-head">
-          <span>
-            {{ filtered.length }} 本<template v-if="query"> · 筛选 “{{ query }}”</template
-            ><template v-if="activeGroup !== ALL_GROUP"> · {{ activeGroupName }}</template>
-          </span>
-          <div class="shelf-tools">
-            <button class="select-mode-button" :class="{ active: selecting }" type="button" @click="toggleSelecting">
-              <AppIcon v-if="!selecting" name="check" :size="13" />
-              {{ selecting ? '完成' : '选择' }}
-            </button>
-            <span class="shelf-tip">
-              {{ sort === 'manual' ? '拖动书封调整顺序，松手后自动保存' : '拖动窗口边缘可自由调整阅读界面大小' }}
-            </span>
-          </div>
-        </div>
-
         <div v-if="selecting" class="bulk-bar">
           <button class="bulk-select-all" type="button" @click="toggleSelectAll">
             <span class="bulk-check" :class="{ checked: allFilteredSelected }">
@@ -808,11 +807,11 @@ function relativeTime(book: Book): string {
 }
 
 .hero-copy h1 {
-  font-family: var(--font-display);
-  font-size: clamp(38px, 4.2vw, 54px);
-  line-height: 1.05;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-family: var(--font-headline);
+  font-size: clamp(36px, 3.9vw, 50px);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .hero-sub {
@@ -879,18 +878,19 @@ function relativeTime(book: Book): string {
   box-shadow: var(--shadow-sm);
 }
 
-.group-bar {
+.shelf-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 0 2px;
+  padding: 20px 0 18px;
 }
 
 .group-tabs {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -955,18 +955,9 @@ function relativeTime(book: Book): string {
   background: var(--accent-soft);
 }
 
-.shelf-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24px 2px 18px;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-}
-
 .shelf-tip {
   opacity: 0.7;
+  white-space: nowrap;
 }
 
 .book-grid {
@@ -1134,7 +1125,30 @@ function relativeTime(book: Book): string {
 .shelf-tools {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.shelf-summary {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .shelf-tip {
+    display: none;
+  }
+
+  .shelf-summary {
+    max-width: 150px;
+  }
 }
 
 .select-mode-button {

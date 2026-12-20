@@ -1,6 +1,7 @@
 :root {
   --font-ui: 'Noto Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
   --font-display: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', SimSun, serif;
+  --font-headline: 'Noto Sans SC', 'Source Han Sans SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
   --font-reading: 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', SimSun, serif;
   --radius-sm: 8px;
   --radius-md: 14px;
