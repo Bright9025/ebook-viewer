@@ -6,7 +6,7 @@ export const defaultReaderSettings: ReaderSettings = {
   lineHeight: 1.8,
   margin: 56,
   justify: true,
-  cornerQuotes: false
+  cornerQuotes: true
 }
 
 export const defaultStealthSettings: StealthSettings = {
@@ -38,7 +38,8 @@ export const defaultSettings: AppSettings = {
     stealth: 'CommandOrControl+Shift+M'
   },
   lastBookId: null,
-  allowMultipleGroups: false
+  allowMultipleGroups: true,
+  autoUpdate: true
 }
 
 export function createDefaultData(): AppData {

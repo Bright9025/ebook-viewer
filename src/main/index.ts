@@ -91,7 +91,7 @@ async function bootstrap(): Promise<void> {
   registerAppProtocol()
   registerIpc()
   createMainWindow()
-  setupAutoUpdater(storeDataDir)
+  setupAutoUpdater(storeDataDir, getStore().settings.autoUpdate)
   createTray()
   const hotkeys = registerHotkeys()
   setTimeout(() => {

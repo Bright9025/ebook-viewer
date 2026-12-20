@@ -19,9 +19,9 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - **Library data back in the install directory**: books, settings, EPUB files, fonts, groups and progress live in `<install directory>\data\`; the disposable Chromium profile lives separately in `%LOCALAPPDATA%\Ebook Viewer\chromium\`.
 - **Updates preserve the library**: the NSIS updater backs up `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before upgrading and restores it after installing the new program files. Auto-updates always install back into the current program directory. Installer and first-launch legacy migration handle the split files.
 - **Two migration paths**: the installer's `customInstall` migrates legacy `%LOCALAPPDATA%\Ebook Viewer\` data into `<install directory>\data\`, and the app also has a first-launch fallback migration that never overwrites newer install-directory data.
-- **Bookshelf groups and manual order**: groups, bulk moves and drag sorting; Settings can enable “Allow a book in multiple groups”.
-- **Chinese quotes**: optionally display “ ” as 「 」 without modifying the EPUB.
-- Keeps the v1.0.5 prompt-based updater: first launch records an update, the next launch asks, and download/install both require confirmation with no silent install or directory change.
+- **Bookshelf groups and manual order**: groups, bulk moves and drag sorting; “Allow a book in multiple groups” is on by default and can be turned off in Settings.
+- **Chinese quotes**: “ ” is displayed as 「 」 by default and can be turned off in Settings without modifying the EPUB.
+- **Automatic update switch**: Settings → Application Updates now includes an “Automatic updates” switch, on by default; when on, the app checks and prompts after startup; when off, it neither checks nor prompts automatically, while manual “Check for updates” still works. Download and install always require confirmation, with no silent install or directory change.
 
 ### v1.0.5 highlights
 
@@ -44,10 +44,10 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - ✍️ **Text annotations** – Select text, then right-click to copy, add a highlight, underline, wavy underline or note in the current palette color. Annotations are saved per book and can be jumped to, edited or deleted from the sidebar.
 - 📤 **Two export modes** – The data version includes Reading Notes, annotations, bookmarks and progress; the pure version copies the original EPUB with no annotations.
 - 🧭 **Library actions** – Hover a book to reveal “···”, or right-click it, for details, export and delete.
-- 📁 **Bookshelf groups & manual order** – Create, rename and remove groups; move one or several books into a group. Enable “Allow a book in multiple groups” in Settings to place one book in several groups at once. Switch to Manual sorting and drag covers to reorder the shelf; the order is saved automatically.
+- 📁 **Bookshelf groups & manual order** – Create, rename and remove groups; move one or several books into a group. “Allow a book in multiple groups” is on by default and can be turned off in Settings; when on, one book can be placed in several groups at once. Switch to Manual sorting and drag covers to reorder the shelf; the order is saved automatically.
 - ☑️ **Bulk actions** – Enter selection mode on the library page to move multiple books into a group, export or delete them.
 - 🎨 **Appearance** – Light / dark / system / sunrise-sunset auto; configurable reading fonts and annotation colors, font import and reset-to-default.
-- 🔤 **Chinese quotes** – Optionally display “ ” as 「 」 in the reader; this only changes the rendered text, not the EPUB.
+- 🔤 **Chinese quotes** – Display “ ” as 「 」 in the reader by default, with a Settings toggle; this only changes the rendered text, not the EPUB.
 - 🏷️ **Duplicate imports** – Importing books with the same title shows `Title-1`, `Title-2`, etc.
 - 🌗 **Reading theme** – Switch the UI and book typography together, follow the system, or use local sunrise/sunset times.
 - 🪟 **Resizable window** – Re-paginate when the window, font size or margins change, keeping the previous anchor sentence on the current page without reloading the book.
@@ -307,13 +307,15 @@ Open settings from the gear on the library page:
 - The sun/moon button cycles light → dark → auto; auto mode shows a small `A` badge.
 - **Reading fonts**: 4 built-ins (Source Han Serif, Songti, Kaiti, Heiti) plus local `.ttf` / `.otf` / `.woff` / `.woff2` imports; imported fonts can be removed.
 - **Annotation colors**: edit each color and label, add or remove colors; the selection menu and note dialog only show the current palette, with at least one color.
-- **Chinese quotes**: optionally render “ ” as 「 」 in the reader without modifying the original EPUB.
-- **Multiple groups per book**: enable “Allow a book in multiple groups” to check several groups for one book; turning it off keeps only each book's first group.
+- **Chinese quotes**: on by default; renders “ ” as 「 」 in the reader without modifying the original EPUB.
+- **Multiple groups per book**: “Allow a book in multiple groups” is on by default, so a book can be checked in several groups; turning it off keeps only each book's first group.
+- **Automatic updates**: on by default; when off, startup does not check or prompt automatically, while manual check remains available in Settings.
 - **Reset defaults**: restores theme, fonts, annotation colors, multiple-group mode and other preferences without deleting books, annotations or bookmarks.
 
 ## 🔄 Automatic Updates
 
-- Installed builds check GitHub Releases on startup but **never download or install automatically**.
+- “Automatic updates” is on by default; installed builds check GitHub Releases on startup. Turning it off stops automatic checks and prompts, while manual **Check for updates** still works.
+- The app **never downloads or installs automatically**; both downloading and restarting to install require confirmation.
 - The first launch only records an available version; the **next launch asks** whether to download it.
 - After download, the app asks again before restarting; quitting does not install automatically.
 - Updates keep using the current program directory; the NSIS updater backs up and restores `data/` inside that directory.

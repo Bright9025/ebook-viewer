@@ -6,7 +6,7 @@ import type { Annotation, AppSettings, Bookmark, ExportMode, ProgressPayload, St
 import { addBook, readBook, readPath, removeBook, touchBook } from './library'
 import { exportBookAsEpub, exportBooksAsEpub } from './export'
 import { importCustomFont, removeCustomFont } from './fonts'
-import { checkForUpdates, dismissUpdatePrompt, downloadUpdate, installUpdate } from './updater'
+import { checkForUpdates, dismissUpdatePrompt, downloadUpdate, installUpdate, setAutoUpdateEnabled } from './updater'
 import { registerHotkeys } from './shortcuts'
 import { getStore } from './store'
 import { refreshTrayMenu } from './tray'
@@ -124,6 +124,7 @@ export function registerIpc(): void {
     applyThemeBackground()
     broadcast('events:settings-changed', settings)
     if (patch?.hotkeys) registerHotkeys()
+    if (patch && 'autoUpdate' in patch) setAutoUpdateEnabled(settings.autoUpdate)
     return settings
   })
 

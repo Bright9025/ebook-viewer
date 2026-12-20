@@ -100,6 +100,7 @@ export interface AppSettings {
   hotkeys: HotkeySettings
   lastBookId: string | null
   allowMultipleGroups: boolean
+  autoUpdate: boolean
 }
 
 export interface AppData {

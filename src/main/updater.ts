@@ -18,6 +18,9 @@ let promptOpen = false
 let installAfterDownload = false
 let promptedVersion = ''
 let pendingAtStartup = false
+let autoUpdateEnabled = true
+let autoCheckTimer: NodeJS.Timeout | null = null
+let updaterReady = false
 
 function publish(next: UpdateStatus): UpdateStatus {
   status = next
@@ -72,11 +75,12 @@ function clearStaleState(): void {
   }
 }
 
-async function promptForUpdate(): Promise<void> {
+async function promptForUpdate(automatic = true): Promise<void> {
   if (promptOpen || !app.isPackaged) return
   const current = app.getVersion()
   const downloaded = state.downloadedVersion
   const pending = state.pendingVersion
+  if (automatic && !autoUpdateEnabled) return
   const version = downloaded && compareVersions(downloaded, current) > 0 ? downloaded : pending
   if (!version || compareVersions(version, current) <= 0) return
   if (status.state === 'downloading') return
@@ -89,12 +93,38 @@ async function promptForUpdate(): Promise<void> {
   window.webContents.send('events:update-prompt', { version, downloaded: Boolean(downloaded) })
 }
 
-export function setupAutoUpdater(storeDir: string): void {
+function scheduleAutoCheck(delay: number): void {
+  if (autoCheckTimer) {
+    clearTimeout(autoCheckTimer)
+    autoCheckTimer = null
+  }
+  if (!updaterReady || !autoUpdateEnabled) return
+  autoCheckTimer = setTimeout(() => {
+    autoCheckTimer = null
+    if (autoUpdateEnabled) void checkForUpdates({ automatic: true })
+  }, delay)
+}
+
+export function setAutoUpdateEnabled(enabled: boolean): void {
+  autoUpdateEnabled = Boolean(enabled)
+  if (!autoUpdateEnabled) {
+    if (autoCheckTimer) {
+      clearTimeout(autoCheckTimer)
+      autoCheckTimer = null
+    }
+    return
+  }
+  if (updaterReady) scheduleAutoCheck(1_200)
+}
+
+export function setupAutoUpdater(storeDir: string, autoUpdate = true): void {
+  autoUpdateEnabled = Boolean(autoUpdate)
   if (!app.isPackaged) {
     status = { state: 'unsupported', message: '开发模式不检查更新' }
     return
   }
   statePath = join(storeDir, 'update-state.json')
+  updaterReady = true
   state = readState()
   state.launchCount += 1
   pendingAtStartup = Boolean(state.pendingVersion || state.downloadedVersion)
@@ -128,22 +158,22 @@ export function setupAutoUpdater(storeDir: string): void {
       autoUpdater.quitAndInstall(false, true)
       return
     }
-    void promptForUpdate()
+    void promptForUpdate(false)
   })
   autoUpdater.on('error', (error) => publish({ state: 'error', message: String(error?.message ?? error) }))
 
   // The first launch only records a pending update. The next launch asks the
   // user before downloading. Nothing is installed without confirmation.
   setTimeout(() => {
-    void promptForUpdate()
+    void promptForUpdate(true)
   }, 3_000)
-  setTimeout(() => {
-    void checkForUpdates()
-  }, 7_000)
+  scheduleAutoCheck(7_000)
 }
 
-export async function checkForUpdates(): Promise<UpdateStatus> {
+export async function checkForUpdates(options: { automatic?: boolean } = {}): Promise<UpdateStatus> {
+  const automatic = Boolean(options.automatic)
   if (!app.isPackaged) return publish({ state: 'unsupported', message: '开发模式不检查更新' })
+  if (automatic && !autoUpdateEnabled) return status
   try {
     publish({ state: 'checking' })
     const result = await autoUpdater.checkForUpdates()
@@ -152,7 +182,7 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
     saveState()
     const available = state.pendingVersion
     if (available && compareVersions(available, app.getVersion()) > 0) {
-      setTimeout(() => void promptForUpdate(), 800)
+      setTimeout(() => void promptForUpdate(automatic), 800)
     }
     return status
   } catch (error) {

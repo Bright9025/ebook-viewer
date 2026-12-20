@@ -26,13 +26,13 @@ const updateStatus = ref<UpdateStatus>({ state: 'idle' })
 const updateText = computed(() => {
   const status = updateStatus.value
   if (status.state === 'checking') return '正在检查更新…'
-  if (status.state === 'available') return `发现新版本 ${status.version ?? ''}，正在下载…`
+  if (status.state === 'available') return `发现新版本 ${status.version ?? ''}，等待确认下载`
   if (status.state === 'downloading') return `正在下载更新 ${status.percent ?? 0}%`
-  if (status.state === 'downloaded') return `新版本 ${status.version ?? ''} 已下载，退出应用后自动安装`
+  if (status.state === 'downloaded') return `新版本 ${status.version ?? ''} 已下载，等待确认安装`
   if (status.state === 'not-available') return '已经是最新版本'
   if (status.state === 'unsupported') return '开发模式不检查更新'
   if (status.state === 'error') return `检查更新失败：${status.message ?? '未知错误'}`
-  return '启动时会自动检查更新'
+  return store.settings.autoUpdate ? '启动时会自动检查更新' : '自动更新已关闭，可手动检查'
 })
 let offUpdateStatus: (() => void) | null = null
 
@@ -71,6 +71,12 @@ async function toggleMultipleGroups(): Promise<void> {
   const next = !store.settings.allowMultipleGroups
   await store.updateSettings({ allowMultipleGroups: next })
   toast(next ? '已开启：一本书可以同时加入多个分组' : '已关闭：每本书只保留第一个分组')
+}
+
+async function toggleAutoUpdate(): Promise<void> {
+  const next = !store.settings.autoUpdate
+  await store.updateSettings({ autoUpdate: next })
+  toast(next ? '已开启自动更新' : '已关闭自动更新：仍可手动检查')
 }
 
 async function importFont(): Promise<void> {
@@ -309,6 +315,23 @@ function installUpdate(): void {
 
           <section class="settings-section update-section">
             <h3>应用更新</h3>
+            <div class="quote-toggle-row">
+              <div>
+                <strong>自动更新</strong>
+                <p>开启后，启动时自动检查新版本并提示；下载和安装仍需确认。关闭后只保留手动检查。</p>
+              </div>
+              <button
+                class="setting-switch"
+                :class="{ active: store.settings.autoUpdate }"
+                type="button"
+                role="switch"
+                aria-label="自动更新"
+                :aria-checked="store.settings.autoUpdate"
+                @click="toggleAutoUpdate"
+              >
+                <span />
+              </button>
+            </div>
             <p class="settings-note">{{ updateText }}</p>
             <div class="update-actions">
               <button class="ghost-button" type="button" :disabled="updateStatus.state === 'checking'" @click="checkUpdates">
