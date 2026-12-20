@@ -37,7 +37,8 @@ export const defaultSettings: AppSettings = {
     boss: 'CommandOrControl+Shift+H',
     stealth: 'CommandOrControl+Shift+M'
   },
-  lastBookId: null
+  lastBookId: null,
+  allowMultipleGroups: false
 }
 
 export function createDefaultData(): AppData {

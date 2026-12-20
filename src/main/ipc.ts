@@ -83,9 +83,14 @@ export function registerIpc(): void {
   ipcMain.handle('library:create-group', async (_event, name: string) => getStore().createGroup(name))
   ipcMain.handle('library:rename-group', async (_event, id: string, name: string) => getStore().renameGroup(id, name))
   ipcMain.handle('library:remove-group', async (_event, id: string) => getStore().removeGroup(id))
-  ipcMain.handle('library:set-book-group', async (_event, ids: string[], groupId: string | null) => {
+  ipcMain.handle('library:set-book-groups', async (_event, ids: string[], groupIds: string[]) => {
     const store = getStore()
-    await store.setBookGroup(Array.isArray(ids) ? ids : [], groupId || null)
+    await store.setBookGroups(Array.isArray(ids) ? ids : [], Array.isArray(groupIds) ? groupIds : [])
+    return store.books
+  })
+  ipcMain.handle('library:set-book-membership', async (_event, ids: string[], groupId: string, included: boolean) => {
+    const store = getStore()
+    await store.setBookMembership(Array.isArray(ids) ? ids : [], String(groupId ?? ''), Boolean(included))
     return store.books
   })
 

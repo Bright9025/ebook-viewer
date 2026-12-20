@@ -19,7 +19,7 @@ interface ExportPayload {
   progress: unknown
   bookmarks: Bookmark[]
   annotations: Annotation[]
-  groupName?: string
+  groupNames?: string[]
 }
 
 export async function exportBookAsEpub(
@@ -71,7 +71,9 @@ export async function exportBookAsEpub(
     progress: { ...book.progress },
     bookmarks,
     annotations,
-    groupName: book.groupId ? store.groups.find((group) => group.id === book.groupId)?.name : undefined
+    groupNames: book.groupIds
+      .map((groupId) => store.groups.find((group) => group.id === groupId)?.name)
+      .filter((name): name is string => Boolean(name))
   }
 
   let output: Buffer

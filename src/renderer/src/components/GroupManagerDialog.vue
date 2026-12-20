@@ -29,7 +29,7 @@ function cleanError(error: unknown): string {
 }
 
 function countFor(groupId: string): number {
-  return store.books.filter((book) => book.groupId === groupId).length
+  return store.books.filter((book) => book.groupIds.includes(groupId)).length
 }
 
 watch(

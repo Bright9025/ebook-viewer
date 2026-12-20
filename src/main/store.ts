@@ -43,6 +43,7 @@ export class Store {
         /* ignore */
       }
     }
+    if (!this.data.settings.allowMultipleGroups) this.collapseBookGroups()
   }
 
   get settings(): AppSettings {
@@ -97,20 +98,46 @@ export class Store {
     if (!this.data.groups.some((group) => group.id === id)) return
     this.data.groups = this.data.groups.filter((group) => group.id !== id)
     for (const book of this.data.books) {
-      if (book.groupId === id) book.groupId = null
+      if (book.groupIds.includes(id)) book.groupIds = book.groupIds.filter((groupId) => groupId !== id)
     }
     await this.saveNow()
   }
 
-  async setBookGroup(ids: string[], groupId: string | null): Promise<void> {
-    if (groupId && !this.data.groups.some((group) => group.id === groupId)) {
-      throw new Error('分组不存在')
+  async setBookGroups(ids: string[], groupIds: string[]): Promise<void> {
+    const wantedGroups = Array.from(new Set(groupIds))
+    for (const groupId of wantedGroups) {
+      if (!this.data.groups.some((group) => group.id === groupId)) throw new Error('分组不存在')
+    }
+    if (!this.data.settings.allowMultipleGroups && wantedGroups.length > 1) {
+      throw new Error('当前设置为每本书只能加入一个分组')
     }
     const wanted = new Set(ids)
     for (const book of this.data.books) {
-      if (wanted.has(book.id)) book.groupId = groupId
+      if (wanted.has(book.id)) book.groupIds = [...wantedGroups]
     }
     await this.saveNow()
+  }
+
+  async setBookMembership(ids: string[], groupId: string, included: boolean): Promise<void> {
+    if (!this.data.groups.some((group) => group.id === groupId)) throw new Error('分组不存在')
+    const wanted = new Set(ids)
+    for (const book of this.data.books) {
+      if (!wanted.has(book.id)) continue
+      if (!included) {
+        book.groupIds = book.groupIds.filter((id) => id !== groupId)
+      } else if (!this.data.settings.allowMultipleGroups) {
+        book.groupIds = [groupId]
+      } else if (!book.groupIds.includes(groupId)) {
+        book.groupIds = [...book.groupIds, groupId]
+      }
+    }
+    await this.saveNow()
+  }
+
+  private collapseBookGroups(): void {
+    for (const book of this.data.books) {
+      if (book.groupIds.length > 1) book.groupIds = [book.groupIds[0]]
+    }
   }
 
   private assertUniqueGroupName(name: string, exceptId?: string): void {
@@ -210,6 +237,7 @@ export class Store {
 
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     this.data.settings = mergeSettings(this.data.settings, patch)
+    if (!this.data.settings.allowMultipleGroups) this.collapseBookGroups()
     await this.saveNow()
     return this.data.settings
   }
@@ -306,7 +334,20 @@ function normalizeGroups(value: unknown): BookGroup[] {
 }
 
 function normalizeBook(value: unknown, validGroupIds?: Set<string>): Book {
-  const book = value as Partial<Book>
+  const book = value as Partial<Book> & { groupId?: unknown }
+  const legacyGroupId = typeof book.groupId === 'string' ? book.groupId : ''
+  const rawGroupIds = Array.isArray(book.groupIds)
+    ? book.groupIds
+    : legacyGroupId
+      ? [legacyGroupId]
+      : []
+  const groupIds = Array.from(
+    new Set(
+      rawGroupIds.filter(
+        (id): id is string => typeof id === 'string' && Boolean(id) && (!validGroupIds || validGroupIds.has(id))
+      )
+    )
+  )
   return {
     id: String(book.id ?? ''),
     title: String(book.title ?? '未命名'),
@@ -316,10 +357,7 @@ function normalizeBook(value: unknown, validGroupIds?: Set<string>): Book {
     fileName: String(book.fileName ?? ''),
     addedAt: Number(book.addedAt ?? Date.now()),
     lastOpenedAt: Number(book.lastOpenedAt ?? 0),
-    groupId:
-      typeof book.groupId === 'string' && book.groupId && (!validGroupIds || validGroupIds.has(book.groupId))
-        ? book.groupId
-        : null,
+    groupIds,
     progress: {
       cfi: String(book.progress?.cfi ?? ''),
       percent: Number(book.progress?.percent ?? 0),

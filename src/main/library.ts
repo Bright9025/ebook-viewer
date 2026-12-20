@@ -17,6 +17,7 @@ interface ExportSidecar {
   bookmarks?: Array<Partial<Bookmark>>
   annotations?: Array<Partial<Annotation>>
   groupName?: string
+  groupNames?: string[]
 }
 
 export async function addBook(request: ImportRequest): Promise<Book> {
@@ -38,7 +39,7 @@ export async function addBook(request: ImportRequest): Promise<Book> {
     fileName,
     addedAt: now,
     lastOpenedAt: 0,
-    groupId: null,
+    groupIds: [],
     progress: {
       cfi: '',
       percent: 0,
@@ -51,22 +52,34 @@ export async function addBook(request: ImportRequest): Promise<Book> {
   const sidecar = await readAndCleanExport(targetPath)
   if (sidecar?.progress) book.progress = normalizeProgress(sidecar.progress)
   await store.addBook(book)
-  if (sidecar?.groupName) {
-    const groupName = cleanText(sidecar.groupName).slice(0, 24)
-    if (groupName) {
-      let group = store.groups.find((item) => item.name === groupName)
-      if (!group) {
-        try {
-          group = await store.createGroup(groupName)
-        } catch {
-          group = store.groups.find((item) => item.name === groupName)
-        }
-      }
-      if (group) {
-        await store.setBookGroup([book.id], group.id)
-        book.groupId = group.id
+  const exportedGroupNames = Array.isArray(sidecar?.groupNames)
+    ? sidecar.groupNames
+    : sidecar?.groupName
+      ? [sidecar.groupName]
+      : []
+  const groupNames = Array.from(
+    new Set(
+      exportedGroupNames
+        .map((name) => cleanText(String(name ?? '')).slice(0, 24))
+        .filter((name) => name.length > 0)
+    )
+  )
+  const importGroupNames = store.settings.allowMultipleGroups ? groupNames : groupNames.slice(0, 1)
+  const importedGroupIds: string[] = []
+  for (const groupName of importGroupNames) {
+    let group = store.groups.find((item) => item.name === groupName)
+    if (!group) {
+      try {
+        group = await store.createGroup(groupName)
+      } catch {
+        group = store.groups.find((item) => item.name === groupName)
       }
     }
+    if (group) importedGroupIds.push(group.id)
+  }
+  if (importedGroupIds.length) {
+    await store.setBookGroups([book.id], importedGroupIds)
+    book.groupIds = [...importedGroupIds]
   }
   if (sidecar) {
     for (const annotation of sidecar.annotations ?? []) {

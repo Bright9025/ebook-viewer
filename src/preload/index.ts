@@ -46,8 +46,10 @@ const api: Api = {
     renameGroup: (id: string, name: string) =>
       ipcRenderer.invoke('library:rename-group', id, name) as Promise<import('../shared/types').BookGroup>,
     removeGroup: (id: string) => ipcRenderer.invoke('library:remove-group', id) as Promise<void>,
-    setBookGroup: (ids: string[], groupId: string | null) =>
-      ipcRenderer.invoke('library:set-book-group', ids, groupId) as Promise<import('../shared/types').Book[]>
+    setBookGroups: (ids: string[], groupIds: string[]) =>
+      ipcRenderer.invoke('library:set-book-groups', ids, groupIds) as Promise<import('../shared/types').Book[]>,
+    setBookMembership: (ids: string[], groupId: string, included: boolean) =>
+      ipcRenderer.invoke('library:set-book-membership', ids, groupId, included) as Promise<import('../shared/types').Book[]>
   },
   settings: {
     set: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:set', patch) as Promise<AppSettings>,

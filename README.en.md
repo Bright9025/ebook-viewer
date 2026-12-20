@@ -39,7 +39,7 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - ✍️ **Text annotations** – Select text, then right-click to copy, add a highlight, underline, wavy underline or note in the current palette color. Annotations are saved per book and can be jumped to, edited or deleted from the sidebar.
 - 📤 **Two export modes** – The data version includes Reading Notes, annotations, bookmarks and progress; the pure version copies the original EPUB with no annotations.
 - 🧭 **Library actions** – Hover a book to reveal “···”, or right-click it, for details, export and delete.
-- 📁 **Bookshelf groups & manual order** – Create, rename and remove groups; move one or several books into a group. Switch to Manual sorting and drag covers to reorder the shelf; the order is saved automatically.
+- 📁 **Bookshelf groups & manual order** – Create, rename and remove groups; move one or several books into a group. Enable “Allow a book in multiple groups” in Settings to place one book in several groups at once. Switch to Manual sorting and drag covers to reorder the shelf; the order is saved automatically.
 - ☑️ **Bulk actions** – Enter selection mode on the library page to move multiple books into a group, export or delete them.
 - 🎨 **Appearance** – Light / dark / system / sunrise-sunset auto; configurable reading fonts and annotation colors, font import and reset-to-default.
 - 🔤 **Chinese quotes** – Optionally display “ ” as 「 」 in the reader; this only changes the rendered text, not the EPUB.
@@ -282,7 +282,8 @@ Open settings from the gear on the library page:
 - **Reading fonts**: 4 built-ins (Source Han Serif, Songti, Kaiti, Heiti) plus local `.ttf` / `.otf` / `.woff` / `.woff2` imports; imported fonts can be removed.
 - **Annotation colors**: edit each color and label, add or remove colors; the selection menu and note dialog only show the current palette, with at least one color.
 - **Chinese quotes**: optionally render “ ” as 「 」 in the reader without modifying the original EPUB.
-- **Reset defaults**: restores theme, fonts, annotation colors and other preferences without deleting books, annotations or bookmarks.
+- **Multiple groups per book**: enable “Allow a book in multiple groups” to check several groups for one book; turning it off keeps only each book's first group.
+- **Reset defaults**: restores theme, fonts, annotation colors, multiple-group mode and other preferences without deleting books, annotations or bookmarks.
 
 ## 🔄 Automatic Updates
 

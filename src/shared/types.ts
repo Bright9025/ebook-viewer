@@ -27,7 +27,7 @@ export interface Book {
   addedAt: number
   lastOpenedAt: number
   progress: ReadingProgress
-  groupId: string | null
+  groupIds: string[]
 }
 
 export interface BookGroup {
@@ -99,6 +99,7 @@ export interface AppSettings {
   stealth: StealthSettings
   hotkeys: HotkeySettings
   lastBookId: string | null
+  allowMultipleGroups: boolean
 }
 
 export interface AppData {

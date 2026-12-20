@@ -17,17 +17,36 @@ const emit = defineEmits<{
 
 const store = useAppStore()
 const saving = ref(false)
+const multiple = computed(() => store.settings.allowMultipleGroups)
+const selectedBooks = computed(() =>
+  props.bookIds.map((id) => store.books.find((book) => book.id === id)).filter((book): book is NonNullable<typeof book> => Boolean(book))
+)
 
 const uniformGroupId = computed<string | null | undefined>(() => {
   if (!props.bookIds.length) return null
-  const first = store.books.find((book) => book.id === props.bookIds[0])?.groupId ?? null
-  return props.bookIds.every((id) => (store.books.find((book) => book.id === id)?.groupId ?? null) === first)
-    ? first
-    : undefined
+  const first = selectedBooks.value[0]?.groupIds[0] ?? null
+  return selectedBooks.value.every((book) => (book.groupIds[0] ?? null) === first) ? first : undefined
 })
 
+const noneSelected = computed(() => selectedBooks.value.length > 0 && selectedBooks.value.every((book) => book.groupIds.length === 0))
+const nonePartial = computed(() => {
+  const empty = selectedBooks.value.filter((book) => book.groupIds.length === 0).length
+  return empty > 0 && empty < selectedBooks.value.length
+})
+
+function isSelected(groupId: string): boolean {
+  return selectedBooks.value.length > 0 && selectedBooks.value.every((book) => book.groupIds.includes(groupId))
+}
+
+function isPartial(groupId: string): boolean {
+  const count = selectedBooks.value.filter((book) => book.groupIds.includes(groupId)).length
+  return count > 0 && count < selectedBooks.value.length
+}
+
 function countFor(groupId: string | null): number {
-  return store.books.filter((book) => (book.groupId ?? null) === groupId).length
+  return store.books.filter((book) =>
+    groupId === null ? book.groupIds.length === 0 : book.groupIds.includes(groupId)
+  ).length
 }
 
 function cleanError(error: unknown): string {
@@ -40,9 +59,27 @@ async function choose(groupId: string | null): Promise<void> {
   if (saving.value || !props.bookIds.length) return
   saving.value = true
   try {
-    await store.setBookGroup([...props.bookIds], groupId)
+    const ids = [...props.bookIds]
+    const count = ids.length
+    if (multiple.value) {
+      if (groupId === null) {
+        await store.setBookGroups(ids, [])
+        toast(count > 1 ? `已将 ${count} 本书移出全部分组` : '已移出全部分组', 'success')
+        emit('close')
+      } else {
+        const included = !isSelected(groupId)
+        await store.setBookMembership(ids, groupId, included)
+        const groupName = store.groups.find((group) => group.id === groupId)?.name ?? ''
+        if (included) {
+          toast(count > 1 ? `已将 ${count} 本书加入「${groupName}」` : `已加入「${groupName}」`, 'success')
+        } else {
+          toast(count > 1 ? `已将 ${count} 本书移出「${groupName}」` : `已移出「${groupName}」`, 'success')
+        }
+      }
+      return
+    }
+    await store.setBookGroups(ids, groupId ? [groupId] : [])
     const groupName = groupId ? store.groups.find((group) => group.id === groupId)?.name : '未分组'
-    const count = props.bookIds.length
     toast(count > 1 ? `已将 ${count} 本书移到「${groupName}」` : `已移到「${groupName}」`, 'success')
     emit('close')
   } catch (error) {
@@ -56,40 +93,58 @@ async function choose(groupId: string | null): Promise<void> {
 <template>
   <Transition name="fade">
     <div v-if="open" class="picker-backdrop" @click.self="emit('close')">
-      <section class="picker-dialog" role="dialog" aria-modal="true" aria-label="移动到分组">
+      <section class="picker-dialog" :class="{ multiple }" role="dialog" aria-modal="true" aria-label="移动到分组">
         <header class="picker-head">
           <div>
-            <p class="picker-eyebrow">MOVE TO GROUP</p>
-            <h2>移动到分组</h2>
+            <p class="picker-eyebrow">{{ multiple ? 'CHOOSE GROUPS' : 'MOVE TO GROUP' }}</p>
+            <h2>{{ multiple ? '选择分组' : '移动到分组' }}</h2>
           </div>
           <button class="picker-close" type="button" title="关闭" @click="emit('close')">
             <AppIcon name="close" :size="16" />
           </button>
         </header>
-        <p class="picker-desc">{{ title || `将 ${bookIds.length} 本书移动到一个分组。` }}</p>
+        <p class="picker-desc">
+          {{
+            multiple
+              ? `可同时加入多个分组，点击勾选，修改即时生效。${title ? ` ${title}` : ''}`
+              : title || `将 ${bookIds.length} 本书移动到一个分组。`
+          }}
+        </p>
 
         <div class="picker-options">
           <button
             class="picker-option"
-            :class="{ active: uniformGroupId === null }"
+            :class="{
+              active: multiple ? noneSelected : uniformGroupId === null,
+              partial: multiple && nonePartial
+            }"
             type="button"
             :disabled="saving"
+            :title="multiple ? '清空全部分组' : '未分组'"
             @click="choose(null)"
           >
-            <span class="picker-radio"><AppIcon v-if="uniformGroupId === null" name="check" :size="11" /></span>
-            <span class="picker-option-name">未分组</span>
+            <span class="picker-radio">
+              <AppIcon v-if="multiple ? nonePartial : uniformGroupId === null" :name="multiple && nonePartial ? 'minus' : 'check'" :size="11" />
+            </span>
+            <span class="picker-option-name">{{ multiple ? '移出全部分组' : '未分组' }}</span>
             <small>{{ countFor(null) }} 本</small>
           </button>
           <button
             v-for="group in store.groups"
             :key="group.id"
             class="picker-option"
-            :class="{ active: uniformGroupId === group.id }"
+            :class="{
+              active: multiple ? isSelected(group.id) : uniformGroupId === group.id,
+              partial: multiple && isPartial(group.id)
+            }"
             type="button"
             :disabled="saving"
+            :aria-pressed="multiple ? isSelected(group.id) : undefined"
             @click="choose(group.id)"
           >
-            <span class="picker-radio"><AppIcon v-if="uniformGroupId === group.id" name="check" :size="11" /></span>
+            <span class="picker-radio">
+              <AppIcon v-if="multiple ? isSelected(group.id) || isPartial(group.id) : uniformGroupId === group.id" :name="multiple && isPartial(group.id) && !isSelected(group.id) ? 'minus' : 'check'" :size="11" />
+            </span>
             <span class="picker-option-name">{{ group.name }}</span>
             <small>{{ countFor(group.id) }} 本</small>
           </button>
@@ -100,7 +155,7 @@ async function choose(groupId: string | null): Promise<void> {
             <AppIcon name="settings" :size="13" />
             管理分组
           </button>
-          <button class="picker-cancel" type="button" @click="emit('close')">取消</button>
+          <button class="picker-cancel" type="button" @click="emit('close')">{{ multiple ? '完成' : '取消' }}</button>
         </footer>
       </section>
     </div>
@@ -217,6 +272,16 @@ async function choose(groupId: string | null): Promise<void> {
 .picker-option.active .picker-radio {
   border-color: var(--accent);
   background: var(--accent);
+}
+
+.picker-dialog.multiple .picker-radio {
+  border-radius: 4px;
+}
+
+.picker-option.partial .picker-radio {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .picker-option-name {

@@ -50,8 +50,8 @@ const filtered = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   const list = store.books
     .filter((book) => {
-      if (activeGroup.value === UNGROUPED) return !book.groupId
-      if (activeGroup.value !== ALL_GROUP) return book.groupId === activeGroup.value
+      if (activeGroup.value === UNGROUPED) return book.groupIds.length === 0
+      if (activeGroup.value !== ALL_GROUP) return book.groupIds.includes(activeGroup.value)
       return true
     })
     .filter(
@@ -66,7 +66,7 @@ const filtered = computed(() => {
   })
 })
 
-const ungroupedCount = computed(() => store.books.filter((book) => !book.groupId).length)
+const ungroupedCount = computed(() => store.books.filter((book) => book.groupIds.length === 0).length)
 const activeGroupName = computed(() => {
   if (activeGroup.value === UNGROUPED) return '未分组'
   if (activeGroup.value === ALL_GROUP) return ''
@@ -230,7 +230,7 @@ function selectGroup(groupId: string): void {
 }
 
 function groupCount(groupId: string): number {
-  return store.books.filter((book) => book.groupId === groupId).length
+  return store.books.filter((book) => book.groupIds.includes(groupId)).length
 }
 
 function requestMoveToGroup(book: Book): void {

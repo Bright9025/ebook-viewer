@@ -67,6 +67,12 @@ async function toggleCornerQuotes(): Promise<void> {
   })
 }
 
+async function toggleMultipleGroups(): Promise<void> {
+  const next = !store.settings.allowMultipleGroups
+  await store.updateSettings({ allowMultipleGroups: next })
+  toast(next ? '已开启：一本书可以同时加入多个分组' : '已关闭：每本书只保留第一个分组')
+}
+
 async function importFont(): Promise<void> {
   try {
     const font = await window.api.fonts.import()
@@ -223,6 +229,26 @@ function installUpdate(): void {
               </div>
             </div>
             <p class="font-sample" :style="{ fontFamily: fontSample }">山窗读书，风过竹林。</p>
+          </section>
+
+          <section class="settings-section">
+            <h3>书架</h3>
+            <div class="quote-toggle-row">
+              <div>
+                <strong>允许一本书加入多个分组</strong>
+                <p>开启后，同一本书可以同时出现在多个分组中；关闭后每本书只保留第一个分组。</p>
+              </div>
+              <button
+                class="setting-switch"
+                :class="{ active: store.settings.allowMultipleGroups }"
+                type="button"
+                role="switch"
+                :aria-checked="store.settings.allowMultipleGroups"
+                @click="toggleMultipleGroups"
+              >
+                <span />
+              </button>
+            </div>
           </section>
 
           <section class="settings-section">

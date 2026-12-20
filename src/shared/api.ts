@@ -35,7 +35,8 @@ export interface LibraryApi {
   createGroup(name: string): Promise<BookGroup>
   renameGroup(id: string, name: string): Promise<BookGroup>
   removeGroup(id: string): Promise<void>
-  setBookGroup(ids: string[], groupId: string | null): Promise<Book[]>
+  setBookGroups(ids: string[], groupIds: string[]): Promise<Book[]>
+  setBookMembership(ids: string[], groupId: string, included: boolean): Promise<Book[]>
 }
 
 export interface FontsApi {

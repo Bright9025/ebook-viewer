@@ -144,6 +144,7 @@ export const useAppStore = defineStore('app', () => {
   async function updateSettings(patch: Partial<AppSettings>): Promise<void> {
     const next = await window.api.settings.set(patch)
     settings.value = next
+    if ('allowMultipleGroups' in patch && !next.allowMultipleGroups) await refreshReadingData()
     if (next.theme === 'auto') {
       requestAutoLocation()
       startAutoClock()
@@ -276,11 +277,18 @@ export const useAppStore = defineStore('app', () => {
   async function removeGroup(id: string): Promise<void> {
     await window.api.library.removeGroup(id)
     groups.value = groups.value.filter((group) => group.id !== id)
-    books.value = books.value.map((book) => (book.groupId === id ? { ...book, groupId: null } : book))
+    books.value = books.value.map((book) =>
+      book.groupIds.includes(id) ? { ...book, groupIds: book.groupIds.filter((groupId) => groupId !== id) } : book
+    )
   }
 
-  async function setBookGroup(ids: string[], groupId: string | null): Promise<void> {
-    const next = await window.api.library.setBookGroup([...ids], groupId)
+  async function setBookGroups(ids: string[], groupIds: string[]): Promise<void> {
+    const next = await window.api.library.setBookGroups([...ids], [...groupIds])
+    books.value = next
+  }
+
+  async function setBookMembership(ids: string[], groupId: string, included: boolean): Promise<void> {
+    const next = await window.api.library.setBookMembership([...ids], groupId, included)
     books.value = next
   }
 
@@ -309,7 +317,8 @@ export const useAppStore = defineStore('app', () => {
     createGroup,
     renameGroup,
     removeGroup,
-    setBookGroup,
+    setBookGroups,
+    setBookMembership,
     removeBookLocal,
     touchLocal,
     bookmarksFor,
