@@ -17,8 +17,8 @@ let state: UpdateState = { launchCount: 0 }
 let promptOpen = false
 let installAfterDownload = false
 let promptedVersion = ''
-let pendingAtStartup = false
-let autoUpdateEnabled = true
+// "自动更新" means automatic download. Automatic update checks always run.
+let autoDownloadEnabled = true
 let autoCheckTimer: NodeJS.Timeout | null = null
 let updaterReady = false
 
@@ -38,6 +38,10 @@ function compareVersions(a: string, b: string): number {
     if (diff !== 0) return diff
   }
   return 0
+}
+
+function isNewer(version: string | undefined): version is string {
+  return Boolean(version && compareVersions(version, app.getVersion()) > 0)
 }
 
 function readState(): UpdateState {
@@ -75,16 +79,19 @@ function clearStaleState(): void {
   }
 }
 
-async function promptForUpdate(automatic = true): Promise<void> {
+/**
+ * Show the update dialog.
+ * - When an update is already downloaded, this is the confirmation before installing.
+ * - Otherwise it asks the user whether to download (auto-download disabled).
+ */
+async function promptForUpdate(): Promise<void> {
   if (promptOpen || !app.isPackaged) return
   const current = app.getVersion()
   const downloaded = state.downloadedVersion
   const pending = state.pendingVersion
-  if (automatic && !autoUpdateEnabled) return
   const version = downloaded && compareVersions(downloaded, current) > 0 ? downloaded : pending
   if (!version || compareVersions(version, current) <= 0) return
   if (status.state === 'downloading') return
-  if (!downloaded && !pendingAtStartup) return
   if (!downloaded && promptedVersion === version) return
   const window = getMainWindow()
   if (!window || window.isDestroyed()) return
@@ -98,27 +105,32 @@ function scheduleAutoCheck(delay: number): void {
     clearTimeout(autoCheckTimer)
     autoCheckTimer = null
   }
-  if (!updaterReady || !autoUpdateEnabled) return
+  if (!updaterReady) return
   autoCheckTimer = setTimeout(() => {
     autoCheckTimer = null
-    if (autoUpdateEnabled) void checkForUpdates({ automatic: true })
+    if (status.state === 'downloading' || status.state === 'downloaded') return
+    void checkForUpdates()
   }, delay)
 }
 
+/** Setting changed at runtime. Checks always stay enabled; this only controls automatic download. */
 export function setAutoUpdateEnabled(enabled: boolean): void {
-  autoUpdateEnabled = Boolean(enabled)
-  if (!autoUpdateEnabled) {
-    if (autoCheckTimer) {
-      clearTimeout(autoCheckTimer)
-      autoCheckTimer = null
-    }
+  autoDownloadEnabled = Boolean(enabled)
+  if (!updaterReady) return
+  autoUpdater.autoDownload = autoDownloadEnabled
+  if (!autoDownloadEnabled) return
+  if (isNewer(state.downloadedVersion)) {
+    void promptForUpdate()
     return
   }
-  if (updaterReady) scheduleAutoCheck(1_200)
+  if (status.state !== 'downloading' && status.state !== 'downloaded') {
+    // A version may already have been found while auto-download was off.
+    scheduleAutoCheck(800)
+  }
 }
 
 export function setupAutoUpdater(storeDir: string, autoUpdate = true): void {
-  autoUpdateEnabled = Boolean(autoUpdate)
+  autoDownloadEnabled = Boolean(autoUpdate)
   if (!app.isPackaged) {
     status = { state: 'unsupported', message: '开发模式不检查更新' }
     return
@@ -127,11 +139,10 @@ export function setupAutoUpdater(storeDir: string, autoUpdate = true): void {
   updaterReady = true
   state = readState()
   state.launchCount += 1
-  pendingAtStartup = Boolean(state.pendingVersion || state.downloadedVersion)
   clearStaleState()
   saveState()
 
-  autoUpdater.autoDownload = false
+  autoUpdater.autoDownload = autoDownloadEnabled
   autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = false
   // Keep updates in the existing installation directory. This also makes a
@@ -143,7 +154,11 @@ export function setupAutoUpdater(storeDir: string, autoUpdate = true): void {
   autoUpdater.on('update-available', (info) => {
     state.pendingVersion = info.version
     saveState()
-    publish({ state: 'available', version: info.version, message: '发现新版本' })
+    if (autoDownloadEnabled) {
+      publish({ state: 'downloading', version: info.version, percent: 0, message: '正在下载更新' })
+    } else {
+      publish({ state: 'available', version: info.version, message: '发现新版本' })
+    }
   })
   autoUpdater.on('update-not-available', () => publish({ state: 'not-available', message: '已经是最新版本' }))
   autoUpdater.on('download-progress', (info) =>
@@ -158,31 +173,38 @@ export function setupAutoUpdater(storeDir: string, autoUpdate = true): void {
       autoUpdater.quitAndInstall(false, true)
       return
     }
-    void promptForUpdate(false)
+    // This is the "confirm before installing" dialog for automatic downloads.
+    void promptForUpdate()
   })
   autoUpdater.on('error', (error) => publish({ state: 'error', message: String(error?.message ?? error) }))
 
-  // The first launch only records a pending update. The next launch asks the
-  // user before downloading. Nothing is installed without confirmation.
+  // Startup dialog: downloaded updates always ask before installing; when
+  // auto-download is off, a known update asks whether to download it.
   setTimeout(() => {
-    void promptForUpdate(true)
+    if (isNewer(state.downloadedVersion) || (!autoDownloadEnabled && isNewer(state.pendingVersion))) {
+      void promptForUpdate()
+    }
   }, 3_000)
+  // Automatic checks run regardless of the auto-download setting.
   scheduleAutoCheck(7_000)
 }
 
-export async function checkForUpdates(options: { automatic?: boolean } = {}): Promise<UpdateStatus> {
-  const automatic = Boolean(options.automatic)
+export async function checkForUpdates(): Promise<UpdateStatus> {
   if (!app.isPackaged) return publish({ state: 'unsupported', message: '开发模式不检查更新' })
-  if (automatic && !autoUpdateEnabled) return status
   try {
     publish({ state: 'checking' })
     const result = await autoUpdater.checkForUpdates()
     if (!result) return publish({ state: 'not-available', message: '已经是最新版本' })
     if (result.updateInfo?.version) state.pendingVersion = result.updateInfo.version
     saveState()
-    const available = state.pendingVersion
-    if (available && compareVersions(available, app.getVersion()) > 0) {
-      setTimeout(() => void promptForUpdate(automatic), 800)
+    if (isNewer(state.pendingVersion)) {
+      if (autoDownloadEnabled) {
+        // autoUpdater.autoDownload starts downloading inside checkForUpdates;
+        // update-available/download-progress/update-downloaded drive the UI.
+      } else {
+        // Auto-download is off: ask the user instead of downloading silently.
+        setTimeout(() => void promptForUpdate(), 800)
+      }
     }
     return status
   } catch (error) {
@@ -197,8 +219,15 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   promptOpen = false
   try {
     publish({ state: 'downloading', version: pending, percent: 0, message: '正在下载更新' })
-    await autoUpdater.checkForUpdates()
-    await autoUpdater.downloadUpdate()
+    // A user-confirmed manual download must not also trigger autoDownload
+    // when checking again inside this method.
+    autoUpdater.autoDownload = false
+    try {
+      await autoUpdater.checkForUpdates()
+      await autoUpdater.downloadUpdate()
+    } finally {
+      autoUpdater.autoDownload = autoDownloadEnabled
+    }
     return status
   } catch (error) {
     return publish({ state: 'error', message: String((error as Error)?.message ?? error) })

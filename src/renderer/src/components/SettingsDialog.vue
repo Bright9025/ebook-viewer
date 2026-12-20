@@ -32,7 +32,9 @@ const updateText = computed(() => {
   if (status.state === 'not-available') return '已经是最新版本'
   if (status.state === 'unsupported') return '开发模式不检查更新'
   if (status.state === 'error') return `检查更新失败：${status.message ?? '未知错误'}`
-  return store.settings.autoUpdate ? '启动时会自动检查更新' : '自动更新已关闭，可手动检查'
+  return store.settings.autoUpdate
+    ? '启动时会自动检查并静默下载更新，安装前会弹窗确认'
+    : '启动时会自动检查更新，但不会自动下载；发现新版本会弹窗提示'
 })
 let offUpdateStatus: (() => void) | null = null
 
@@ -76,7 +78,7 @@ async function toggleMultipleGroups(): Promise<void> {
 async function toggleAutoUpdate(): Promise<void> {
   const next = !store.settings.autoUpdate
   await store.updateSettings({ autoUpdate: next })
-  toast(next ? '已开启自动更新' : '已关闭自动更新：仍可手动检查')
+  toast(next ? '已开启自动更新：自动检查并静默下载' : '已关闭自动下载：仍会自动检查并弹窗提示')
 }
 
 async function importFont(): Promise<void> {
@@ -318,7 +320,7 @@ function installUpdate(): void {
             <div class="quote-toggle-row">
               <div>
                 <strong>自动更新</strong>
-                <p>开启后，启动时自动检查新版本并提示；下载和安装仍需确认。关闭后只保留手动检查。</p>
+                <p>开启后自动检查并静默下载，安装前弹窗确认；关闭后仍自动检查并弹窗提示更新，但不会自动下载。</p>
               </div>
               <button
                 class="setting-switch"

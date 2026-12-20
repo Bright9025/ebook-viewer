@@ -21,7 +21,7 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - **Two migration paths**: the installer's `customInstall` migrates legacy `%LOCALAPPDATA%\Ebook Viewer\` data into `<install directory>\data\`, and the app also has a first-launch fallback migration that never overwrites newer install-directory data.
 - **Bookshelf groups and manual order**: groups, bulk moves and drag sorting; “Allow a book in multiple groups” is on by default and can be turned off in Settings.
 - **Chinese quotes**: “ ” is displayed as 「 」 by default and can be turned off in Settings without modifying the EPUB.
-- **Automatic update switch**: Settings → Application Updates now includes an “Automatic updates” switch, on by default; when on, the app checks and prompts after startup; when off, it neither checks nor prompts automatically, while manual “Check for updates” still works. Download and install always require confirmation, with no silent install or directory change.
+- **Automatic update switch**: Settings → Application Updates now includes an “Automatic updates” switch, on by default. When on, the app checks automatically and downloads silently in the background, then asks for confirmation before restarting to install. When off, it still checks automatically and shows the update prompt, but does not download automatically. Installation always requires confirmation and never moves the program directory.
 
 ### v1.0.5 highlights
 
@@ -240,7 +240,7 @@ Override the location with the `EBOOK_USER_DATA` environment variable (for tests
 - **EPUB export/import** – JSZip writes and reads `META-INF/ebook-viewer.json` on the original EPUB, while `@xmldom/xmldom` cleans inline annotations; both export modes produce a single file.
 - **Custom fonts** – Imported fonts are copied into local `fonts/` and served through the `app-font://` protocol without network access.
 - **Desktop color sampling** – The main process captures the desktop rectangle under the stealth window. The renderer draws a separate per-character text layer and samples the background in the vertical gaps above and below each line, then computes an ink color for every character.
-- **Automatic updates** – Installed builds use `electron-updater` to check GitHub Releases; both download and install require user confirmation. Update metadata is generated from the electron-builder GitHub publish config.
+- **Automatic updates** – Installed builds use `electron-updater` to check GitHub Releases; with automatic updates on, downloads happen silently and ask before installing; with it off, the app only prompts without downloading. Installing always requires user confirmation. Update metadata is generated from the electron-builder GitHub publish config.
 - **Local storage** – The main process maintains `books.json`, `settings.json`, `annotations.json`, `bookmarks.json`, `progress.json` and `books/`; nothing leaves the machine.
 
 ## 🧱 Tech Stack
@@ -309,15 +309,14 @@ Open settings from the gear on the library page:
 - **Annotation colors**: edit each color and label, add or remove colors; the selection menu and note dialog only show the current palette, with at least one color.
 - **Chinese quotes**: on by default; renders “ ” as 「 」 in the reader without modifying the original EPUB.
 - **Multiple groups per book**: “Allow a book in multiple groups” is on by default, so a book can be checked in several groups; turning it off keeps only each book's first group.
-- **Automatic updates**: on by default; when off, startup does not check or prompt automatically, while manual check remains available in Settings.
+- **Automatic updates**: on by default; when on, updates are checked and downloaded silently, with a confirmation dialog before installing; when off, updates are still checked automatically and prompt the user, but are not downloaded automatically.
 - **Reset defaults**: restores theme, fonts, annotation colors, multiple-group mode and other preferences without deleting books, annotations or bookmarks.
 
 ## 🔄 Automatic Updates
 
-- “Automatic updates” is on by default; installed builds check GitHub Releases on startup. Turning it off stops automatic checks and prompts, while manual **Check for updates** still works.
-- The app **never downloads or installs automatically**; both downloading and restarting to install require confirmation.
-- The first launch only records an available version; the **next launch asks** whether to download it.
-- After download, the app asks again before restarting; quitting does not install automatically.
+- “Automatic updates” is on by default: installed builds check GitHub Releases on startup and **download new versions silently**, then ask for confirmation before restarting to install.
+- When “Automatic updates” is off, the app still checks automatically and shows an update prompt, but **does not download automatically**; both downloading and installing require confirmation.
+- Quitting never installs automatically; installation only happens after the user confirms the restart.
 - Updates keep using the current program directory; the NSIS updater backs up and restores `data/` inside that directory.
 - Packages come from GitHub Releases and are hash-verified by electron-updater.
 - Settings → **Application Updates** offers manual check, download and restart actions.
