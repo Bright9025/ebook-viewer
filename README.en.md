@@ -39,7 +39,8 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 - ✍️ **Text annotations** – Select text, then right-click to copy, add a highlight, underline, wavy underline or note in the current palette color. Annotations are saved per book and can be jumped to, edited or deleted from the sidebar.
 - 📤 **Two export modes** – The data version includes Reading Notes, annotations, bookmarks and progress; the pure version copies the original EPUB with no annotations.
 - 🧭 **Library actions** – Hover a book to reveal “···”, or right-click it, for details, export and delete.
-- ☑️ **Bulk actions** – Enter selection mode on the library page to export or delete multiple books.
+- 📁 **Bookshelf groups & manual order** – Create, rename and remove groups; move one or several books into a group. Switch to Manual sorting and drag covers to reorder the shelf; the order is saved automatically.
+- ☑️ **Bulk actions** – Enter selection mode on the library page to move multiple books into a group, export or delete them.
 - 🎨 **Appearance** – Light / dark / system / sunrise-sunset auto; configurable reading fonts and annotation colors, font import and reset-to-default.
 - 🔤 **Chinese quotes** – Optionally display “ ” as 「 」 in the reader; this only changes the rendered text, not the EPUB.
 - 🏷️ **Duplicate imports** – Importing books with the same title shows `Title-1`, `Title-2`, etc.
@@ -258,7 +259,7 @@ Use the “···” menu on a book or the reader toolbar, choose a mode and a d
 ### Data version (with Reading Notes)
 
 - Copies the original EPUB without modifying it.
-- Adds `META-INF/ebook-viewer.json` with the complete annotation set, bookmarks and current progress (CFI, percentage, chapter and sentence).
+- Adds `META-INF/ebook-viewer.json` with the complete annotation set, bookmarks, current progress (CFI, percentage, chapter and sentence) and the shelf group name.
 - Adds a separate “Reading Notes” XHTML chapter listing progress, bookmarks and all annotations.
 - Automatically registers the chapter in the original OPF manifest and spine.
 - Restores annotations, bookmarks and progress when imported back into this app.
