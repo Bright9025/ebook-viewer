@@ -112,16 +112,18 @@ async function migrateLegacyStore(): Promise<void> {
   // The current installed app keeps its store in LocalAppData. Copy that store
   // once into the install directory; later app starts compare mtimes so a
   // newer install-directory store is never overwritten by the old backup.
+  // Split-file stores in the install directory are authoritative and skip this.
+  if (existsSync(join(storeDataDir, 'books.json'))) return
   const source = join(localAppData, 'Ebook Viewer')
-  if (source === storeDataDir || !existsSync(join(source, 'data.json'))) return
+  if (source === storeDataDir) return
+  const sourceLegacy = join(source, 'data.json')
+  const sourceSplit = join(source, 'books.json')
+  if (!existsSync(sourceLegacy) && !existsSync(sourceSplit)) return
   const targetData = join(storeDataDir, 'data.json')
   let shouldCopy = !existsSync(targetData)
-  if (!shouldCopy) {
+  if (!shouldCopy && existsSync(sourceLegacy)) {
     try {
-      const [sourceInfo, targetInfo] = await Promise.all([
-        fs.stat(join(source, 'data.json')),
-        fs.stat(targetData)
-      ])
+      const [sourceInfo, targetInfo] = await Promise.all([fs.stat(sourceLegacy), fs.stat(targetData)])
       shouldCopy = sourceInfo.mtimeMs > targetInfo.mtimeMs
     } catch {
       shouldCopy = true
@@ -130,9 +132,17 @@ async function migrateLegacyStore(): Promise<void> {
   if (!shouldCopy) return
   try {
     await fs.mkdir(storeDataDir, { recursive: true })
-    await fs.copyFile(join(source, 'data.json'), targetData)
-    if (existsSync(join(source, 'update-state.json'))) {
-      await fs.copyFile(join(source, 'update-state.json'), join(storeDataDir, 'update-state.json'))
+    for (const file of [
+      'data.json',
+      'books.json',
+      'settings.json',
+      'progress.json',
+      'annotations.json',
+      'bookmarks.json',
+      'update-state.json'
+    ]) {
+      const from = join(source, file)
+      if (existsSync(from)) await fs.copyFile(from, join(storeDataDir, file))
     }
     for (const directory of ['books', 'fonts', 'exports']) {
       const from = join(source, directory)
