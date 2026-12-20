@@ -810,8 +810,8 @@ function relativeTime(book: Book): string {
   font-family: var(--font-headline);
   font-size: clamp(36px, 3.9vw, 50px);
   line-height: 1.08;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 .hero-sub {
