@@ -39,7 +39,15 @@ const api: Api = {
     export: (id, targetPath, mode?: ExportMode) =>
       ipcRenderer.invoke('library:export', id, targetPath, mode) as Promise<string | null>,
     exportMany: (ids: string[], mode?: ExportMode, targetFolder?: string) =>
-      ipcRenderer.invoke('library:export-many', ids, mode, targetFolder) as Promise<string[]>
+      ipcRenderer.invoke('library:export-many', ids, mode, targetFolder) as Promise<string[]>,
+    reorder: (ids: string[]) => ipcRenderer.invoke('library:reorder', ids) as Promise<import('../shared/types').Book[]>,
+    createGroup: (name: string) =>
+      ipcRenderer.invoke('library:create-group', name) as Promise<import('../shared/types').BookGroup>,
+    renameGroup: (id: string, name: string) =>
+      ipcRenderer.invoke('library:rename-group', id, name) as Promise<import('../shared/types').BookGroup>,
+    removeGroup: (id: string) => ipcRenderer.invoke('library:remove-group', id) as Promise<void>,
+    setBookGroup: (ids: string[], groupId: string | null) =>
+      ipcRenderer.invoke('library:set-book-group', ids, groupId) as Promise<import('../shared/types').Book[]>
   },
   settings: {
     set: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:set', patch) as Promise<AppSettings>,

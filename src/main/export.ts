@@ -19,6 +19,7 @@ interface ExportPayload {
   progress: unknown
   bookmarks: Bookmark[]
   annotations: Annotation[]
+  groupName?: string
 }
 
 export async function exportBookAsEpub(
@@ -69,7 +70,8 @@ export async function exportBookAsEpub(
     },
     progress: { ...book.progress },
     bookmarks,
-    annotations
+    annotations,
+    groupName: book.groupId ? store.groups.find((group) => group.id === book.groupId)?.name : undefined
   }
 
   let output: Buffer

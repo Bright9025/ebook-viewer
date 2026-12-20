@@ -16,6 +16,7 @@ interface ExportSidecar {
   progress?: Partial<ReadingProgress>
   bookmarks?: Array<Partial<Bookmark>>
   annotations?: Array<Partial<Annotation>>
+  groupName?: string
 }
 
 export async function addBook(request: ImportRequest): Promise<Book> {
@@ -37,6 +38,7 @@ export async function addBook(request: ImportRequest): Promise<Book> {
     fileName,
     addedAt: now,
     lastOpenedAt: 0,
+    groupId: null,
     progress: {
       cfi: '',
       percent: 0,
@@ -49,6 +51,23 @@ export async function addBook(request: ImportRequest): Promise<Book> {
   const sidecar = await readAndCleanExport(targetPath)
   if (sidecar?.progress) book.progress = normalizeProgress(sidecar.progress)
   await store.addBook(book)
+  if (sidecar?.groupName) {
+    const groupName = cleanText(sidecar.groupName).slice(0, 24)
+    if (groupName) {
+      let group = store.groups.find((item) => item.name === groupName)
+      if (!group) {
+        try {
+          group = await store.createGroup(groupName)
+        } catch {
+          group = store.groups.find((item) => item.name === groupName)
+        }
+      }
+      if (group) {
+        await store.setBookGroup([book.id], group.id)
+        book.groupId = group.id
+      }
+    }
+  }
   if (sidecar) {
     for (const annotation of sidecar.annotations ?? []) {
       const normalized = normalizeImportedAnnotation(annotation, id)

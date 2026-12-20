@@ -27,6 +27,13 @@ export interface Book {
   addedAt: number
   lastOpenedAt: number
   progress: ReadingProgress
+  groupId: string | null
+}
+
+export interface BookGroup {
+  id: string
+  name: string
+  createdAt: number
 }
 
 export interface Bookmark {
@@ -96,6 +103,7 @@ export interface AppSettings {
 
 export interface AppData {
   books: Book[]
+  groups: BookGroup[]
   settings: AppSettings
   bookmarks: Bookmark[]
   annotations: Annotation[]
@@ -160,6 +168,7 @@ export interface StealthInitPayload {
 
 export interface InitData {
   books: Book[]
+  groups: BookGroup[]
   settings: AppSettings
   bookmarks: Bookmark[]
   annotations: Annotation[]

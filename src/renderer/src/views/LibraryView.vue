@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Book, ExportMode } from '@shared/types'
 import TitleBar from '../components/TitleBar.vue'
@@ -7,6 +7,8 @@ import AppIcon from '../components/AppIcon.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import BookDetailDialog from '../components/BookDetailDialog.vue'
 import ExportModeDialog from '../components/ExportModeDialog.vue'
+import GroupManagerDialog from '../components/GroupManagerDialog.vue'
+import GroupPickerDialog from '../components/GroupPickerDialog.vue'
 import SettingsDialog from '../components/SettingsDialog.vue'
 import { inspectEpub, toArrayBuffer } from '../lib/epub'
 import { errorMessage, toast } from '../lib/toast'
@@ -15,8 +17,18 @@ import { useAppStore } from '../stores/app'
 const router = useRouter()
 const store = useAppStore()
 
+type SortMode = 'manual' | 'recent' | 'added' | 'title'
+const ALL_GROUP = 'all'
+const UNGROUPED = '__ungrouped__'
+
 const query = ref('')
-const sort = ref<'recent' | 'added' | 'title'>('recent')
+const sort = ref<SortMode>('recent')
+const activeGroup = ref(ALL_GROUP)
+const groupManagerOpen = ref(false)
+const groupPicker = ref<{ ids: string[]; title?: string } | null>(null)
+const draggingBookId = ref('')
+const dragOverBookId = ref('')
+let suppressClickUntil = 0
 const importing = ref(false)
 const exporting = ref('')
 const dragDepth = ref(0)
@@ -36,17 +48,39 @@ const selectedBooks = computed(() => store.books.filter((book) => selectedIds.va
 
 const filtered = computed(() => {
   const keyword = query.value.trim().toLowerCase()
-  const list = keyword
-    ? store.books.filter(
-        (book) => book.title.toLowerCase().includes(keyword) || book.author.toLowerCase().includes(keyword)
-      )
-    : [...store.books]
+  const list = store.books
+    .filter((book) => {
+      if (activeGroup.value === UNGROUPED) return !book.groupId
+      if (activeGroup.value !== ALL_GROUP) return book.groupId === activeGroup.value
+      return true
+    })
+    .filter(
+      (book) =>
+        !keyword || book.title.toLowerCase().includes(keyword) || book.author.toLowerCase().includes(keyword)
+    )
+  if (sort.value === 'manual') return [...list]
   return list.sort((a, b) => {
     if (sort.value === 'title') return a.title.localeCompare(b.title, 'zh-Hans-CN')
     if (sort.value === 'added') return b.addedAt - a.addedAt
     return (b.lastOpenedAt || b.addedAt) - (a.lastOpenedAt || a.addedAt)
   })
 })
+
+const ungroupedCount = computed(() => store.books.filter((book) => !book.groupId).length)
+const activeGroupName = computed(() => {
+  if (activeGroup.value === UNGROUPED) return '未分组'
+  if (activeGroup.value === ALL_GROUP) return ''
+  return store.groups.find((group) => group.id === activeGroup.value)?.name ?? ''
+})
+
+watch(
+  () => store.groups.map((group) => group.id),
+  (ids) => {
+    if (activeGroup.value !== ALL_GROUP && activeGroup.value !== UNGROUPED && !ids.includes(activeGroup.value)) {
+      activeGroup.value = ALL_GROUP
+    }
+  }
+)
 
 const allFilteredSelected = computed(
   () => filtered.value.length > 0 && filtered.value.every((book) => selectedIds.value.includes(book.id))
@@ -164,6 +198,7 @@ async function chooseExportMode(mode: ExportMode): Promise<void> {
 }
 
 function onCardClick(book: Book): void {
+  if (Date.now() < suppressClickUntil) return
   if (selecting.value) toggleSelected(book)
   else void openBook(book)
 }
@@ -189,6 +224,92 @@ function toggleSelectAll(): void {
   }
 }
 
+function selectGroup(groupId: string): void {
+  activeGroup.value = groupId
+  cardMenu.value = null
+}
+
+function groupCount(groupId: string): number {
+  return store.books.filter((book) => book.groupId === groupId).length
+}
+
+function requestMoveToGroup(book: Book): void {
+  cardMenu.value = null
+  groupPicker.value = {
+    ids: [book.id],
+    title: `将《${book.title}》移动到一个分组。`
+  }
+}
+
+function requestBulkMoveGroup(): void {
+  if (!selectedIds.value.length) return
+  groupPicker.value = {
+    ids: [...selectedIds.value],
+    title: `将选中的 ${selectedIds.value.length} 本书移动到一个分组。`
+  }
+}
+
+function openGroupManagerFromPicker(): void {
+  groupPicker.value = null
+  groupManagerOpen.value = true
+}
+
+function onBookDragStart(event: DragEvent, book: Book): void {
+  if (sort.value !== 'manual' || selecting.value) {
+    event.preventDefault()
+    return
+  }
+  draggingBookId.value = book.id
+  dragOverBookId.value = ''
+  cardMenu.value = null
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('application/x-ebook-book', book.id)
+  }
+}
+
+function onBookDragOver(event: DragEvent, book: Book): void {
+  if (!draggingBookId.value || draggingBookId.value === book.id) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dragOverBookId.value = book.id
+}
+
+function onBookDrop(event: DragEvent, book: Book): void {
+  if (!draggingBookId.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  const dragId = draggingBookId.value
+  draggingBookId.value = ''
+  dragOverBookId.value = ''
+  suppressClickUntil = Date.now() + 220
+  if (dragId !== book.id) void reorderManual(dragId, book.id)
+}
+
+function onBookDragEnd(): void {
+  draggingBookId.value = ''
+  dragOverBookId.value = ''
+  suppressClickUntil = Date.now() + 220
+}
+
+async function reorderManual(dragId: string, targetId: string): Promise<void> {
+  const visibleIds = filtered.value.map((book) => book.id)
+  const from = visibleIds.indexOf(dragId)
+  const to = visibleIds.indexOf(targetId)
+  if (from < 0 || to < 0 || from === to) return
+  const [moved] = visibleIds.splice(from, 1)
+  visibleIds.splice(to, 0, moved)
+  const visibleSet = new Set(visibleIds)
+  let cursor = 0
+  const nextIds = store.books.map((book) => (visibleSet.has(book.id) ? visibleIds[cursor++] : book.id))
+  try {
+    await store.reorderBooks(nextIds)
+  } catch (error) {
+    toast(`保存排序失败：${errorMessage(error)}`, 'error')
+  }
+}
+
 function openCardMenu(book: Book, event: MouseEvent): void {
   if (selecting.value) return
   const target = event.currentTarget as HTMLElement | null
@@ -208,7 +329,7 @@ function setCardMenuPosition(book: Book, x: number, y: number): void {
   cardMenu.value = {
     book,
     x: Math.max(8, Math.min(x, window.innerWidth - 176)),
-    y: Math.max(8, Math.min(y, window.innerHeight - 154))
+    y: Math.max(8, Math.min(y, window.innerHeight - 196))
   }
 }
 
@@ -393,9 +514,51 @@ function relativeTime(book: Book): string {
             <button :class="{ active: sort === 'recent' }" type="button" @click="sort = 'recent'">最近阅读</button>
             <button :class="{ active: sort === 'added' }" type="button" @click="sort = 'added'">最近加入</button>
             <button :class="{ active: sort === 'title' }" type="button" @click="sort = 'title'">书名</button>
+            <button :class="{ active: sort === 'manual' }" type="button" @click="sort = 'manual'">手动</button>
           </div>
         </div>
       </header>
+
+      <nav v-if="store.books.length || store.groups.length" class="group-bar" aria-label="书籍分组">
+        <div class="group-tabs">
+          <button
+            class="group-tab"
+            :class="{ active: activeGroup === ALL_GROUP }"
+            type="button"
+            @click="selectGroup(ALL_GROUP)"
+          >
+            <span>全部</span>
+            <small>{{ store.books.length }}</small>
+          </button>
+          <button
+            v-for="group in store.groups"
+            :key="group.id"
+            class="group-tab"
+            :class="{ active: activeGroup === group.id }"
+            type="button"
+            :title="group.name"
+            @click="selectGroup(group.id)"
+          >
+            <AppIcon name="folder" :size="12" />
+            <span>{{ group.name }}</span>
+            <small>{{ groupCount(group.id) }}</small>
+          </button>
+          <button
+            v-if="store.groups.length"
+            class="group-tab"
+            :class="{ active: activeGroup === UNGROUPED }"
+            type="button"
+            @click="selectGroup(UNGROUPED)"
+          >
+            <span>未分组</span>
+            <small>{{ ungroupedCount }}</small>
+          </button>
+        </div>
+        <button class="group-manage-button" type="button" @click="groupManagerOpen = true">
+          <AppIcon name="settings" :size="13" />
+          管理分组
+        </button>
+      </nav>
 
       <section v-if="!store.books.length" class="empty-state">
         <div class="empty-art">
@@ -412,13 +575,18 @@ function relativeTime(book: Book): string {
 
       <template v-else>
         <div class="shelf-head">
-          <span>{{ filtered.length }} 本{{ query ? ` · 筛选 “${query}”` : '' }}</span>
+          <span>
+            {{ filtered.length }} 本<template v-if="query"> · 筛选 “{{ query }}”</template
+            ><template v-if="activeGroup !== ALL_GROUP"> · {{ activeGroupName }}</template>
+          </span>
           <div class="shelf-tools">
             <button class="select-mode-button" :class="{ active: selecting }" type="button" @click="toggleSelecting">
               <AppIcon v-if="!selecting" name="check" :size="13" />
               {{ selecting ? '完成' : '选择' }}
             </button>
-            <span class="shelf-tip">拖动窗口边缘可自由调整阅读界面大小</span>
+            <span class="shelf-tip">
+              {{ sort === 'manual' ? '拖动书封调整顺序，松手后自动保存' : '拖动窗口边缘可自由调整阅读界面大小' }}
+            </span>
           </div>
         </div>
 
@@ -431,6 +599,10 @@ function relativeTime(book: Book): string {
           </button>
           <span class="bulk-count">已选 {{ selectedIds.length }} 本</span>
           <div class="bulk-actions">
+            <button class="ghost-button" type="button" :disabled="!selectedIds.length" @click="requestBulkMoveGroup">
+              <AppIcon name="folder" :size="14" />
+              分组
+            </button>
             <button class="ghost-button" type="button" :disabled="!selectedIds.length || exportingMany" @click="requestBulkExport">
               <AppIcon name="download" :size="14" />
               {{ exportingMany ? '导出中…' : '导出' }}
@@ -448,10 +620,20 @@ function relativeTime(book: Book): string {
             v-for="(book, index) in filtered"
             :key="book.id"
             class="book-card"
-            :class="{ selected: selectedIds.includes(book.id), selecting }"
+            :class="{
+              selected: selectedIds.includes(book.id),
+              selecting,
+              dragging: draggingBookId === book.id,
+              'drag-over': dragOverBookId === book.id
+            }"
+            :draggable="sort === 'manual' && !selecting"
             :style="{ animationDelay: `${Math.min(index, 12) * 35}ms` }"
             @click="onCardClick(book)"
             @contextmenu.prevent.stop="openCardMenuAt(book, $event)"
+            @dragstart="onBookDragStart($event, book)"
+            @dragover="onBookDragOver($event, book)"
+            @drop="onBookDrop($event, book)"
+            @dragend="onBookDragEnd"
           >
             <div class="cover">
               <img v-if="book.cover" :src="book.cover" :alt="book.title" loading="lazy" draggable="false" />
@@ -460,6 +642,9 @@ function relativeTime(book: Book): string {
                 <em>{{ book.title }}</em>
               </div>
               <div class="cover-stroke" />
+              <span v-if="sort === 'manual' && !selecting" class="drag-handle" aria-hidden="true">
+                <AppIcon name="grip" :size="14" />
+              </span>
               <button
                 v-if="selecting"
                 class="select-check"
@@ -529,6 +714,10 @@ function relativeTime(book: Book): string {
           <AppIcon name="info" :size="14" />
           详情
         </button>
+        <button type="button" @click="requestMoveToGroup(cardMenu.book)">
+          <AppIcon name="folder" :size="14" />
+          移动到分组
+        </button>
         <button type="button" :disabled="Boolean(exporting)" @click="menuExport(cardMenu.book)">
           <AppIcon name="download" :size="14" />
           导出
@@ -542,6 +731,14 @@ function relativeTime(book: Book): string {
 
     <BookDetailDialog :open="Boolean(detailBook)" :book="detailBook" @close="detailBook = null" />
     <SettingsDialog :open="settingsOpen" @close="settingsOpen = false" />
+    <GroupManagerDialog :open="groupManagerOpen" @close="groupManagerOpen = false" />
+    <GroupPickerDialog
+      :open="Boolean(groupPicker)"
+      :book-ids="groupPicker?.ids ?? []"
+      :title="groupPicker?.title"
+      @close="groupPicker = null"
+      @manage="openGroupManagerFromPicker"
+    />
     <ExportModeDialog
       :open="exportModeOpen"
       :count="exportTarget?.kind === 'bulk' ? selectedIds.length : 1"
@@ -682,6 +879,82 @@ function relativeTime(book: Book): string {
   box-shadow: var(--shadow-sm);
 }
 
+.group-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0 2px;
+}
+
+.group-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.group-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.group-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  flex: none;
+  max-width: 200px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11.5px;
+  transition: border-color 0.18s var(--ease), background 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.group-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-tab small {
+  color: inherit;
+  opacity: 0.65;
+  font-size: 10px;
+}
+
+.group-tab:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.group-tab.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.group-manage-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.group-manage-button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .shelf-head {
   display: flex;
   justify-content: space-between;
@@ -706,6 +979,35 @@ function relativeTime(book: Book): string {
   min-width: 0;
   cursor: pointer;
   animation: card-in 0.5s var(--ease) both;
+}
+
+.book-card[draggable='true'] {
+  cursor: grab;
+}
+
+.book-card.dragging {
+  opacity: 0.4;
+}
+
+.book-card.drag-over .cover {
+  outline: 2px dashed var(--accent);
+  outline-offset: 5px;
+}
+
+.drag-handle {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(12, 12, 10, 0.52);
+  color: #fff;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
 }
 
 @keyframes card-in {

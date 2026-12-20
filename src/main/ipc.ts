@@ -28,6 +28,7 @@ export function registerIpc(): void {
     const store = getStore()
     return {
       books: store.books,
+      groups: store.groups,
       settings: store.settings,
       bookmarks: store.data.bookmarks,
       annotations: store.data.annotations
@@ -70,6 +71,22 @@ export function registerIpc(): void {
   ipcMain.handle('library:touch', async (_event, id: string) => {
     await touchBook(id)
     refreshTrayMenu()
+  })
+
+  ipcMain.handle('library:reorder', async (_event, ids: string[]) => {
+    const store = getStore()
+    await store.reorderBooks(Array.isArray(ids) ? ids : [])
+    refreshTrayMenu()
+    return store.books
+  })
+
+  ipcMain.handle('library:create-group', async (_event, name: string) => getStore().createGroup(name))
+  ipcMain.handle('library:rename-group', async (_event, id: string, name: string) => getStore().renameGroup(id, name))
+  ipcMain.handle('library:remove-group', async (_event, id: string) => getStore().removeGroup(id))
+  ipcMain.handle('library:set-book-group', async (_event, ids: string[], groupId: string | null) => {
+    const store = getStore()
+    await store.setBookGroup(Array.isArray(ids) ? ids : [], groupId || null)
+    return store.books
   })
 
   ipcMain.handle('settings:reset', async () => {

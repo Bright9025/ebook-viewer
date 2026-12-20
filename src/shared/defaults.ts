@@ -43,6 +43,7 @@ export const defaultSettings: AppSettings = {
 export function createDefaultData(): AppData {
   return {
     books: [],
+    groups: [],
     settings: {
       ...defaultSettings,
       annotationColors: defaultAnnotationColors.map((color) => ({ ...color })),

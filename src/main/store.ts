@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Annotation, AppData, AppSettings, Book, Bookmark, ReadingProgress } from '../shared/types'
+import type { Annotation, AppData, AppSettings, Book, BookGroup, Bookmark, ReadingProgress } from '../shared/types'
 import { createDefaultData, mergeSettings } from '../shared/defaults'
 
 export class Store {
@@ -25,8 +26,11 @@ export class Store {
       const raw = await fs.readFile(this.file, 'utf8')
       const parsed = JSON.parse(raw) as Partial<AppData>
       const defaults = createDefaultData()
+      const groups = normalizeGroups(parsed.groups)
+      const groupIds = new Set(groups.map((group) => group.id))
       this.data = {
-        books: Array.isArray(parsed.books) ? parsed.books.map(normalizeBook) : [],
+        books: Array.isArray(parsed.books) ? parsed.books.map((book) => normalizeBook(book, groupIds)) : [],
+        groups,
         settings: mergeSettings(defaults.settings, parsed.settings ?? {}),
         bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
         annotations: Array.isArray(parsed.annotations) ? parsed.annotations.map(normalizeAnnotation) : []
@@ -47,6 +51,73 @@ export class Store {
 
   get books(): Book[] {
     return this.data.books
+  }
+
+  get groups(): BookGroup[] {
+    return this.data.groups
+  }
+
+  async reorderBooks(ids: string[]): Promise<void> {
+    const byId = new Map(this.data.books.map((book) => [book.id, book]))
+    const ordered: Book[] = []
+    const seen = new Set<string>()
+    for (const id of ids) {
+      const book = byId.get(id)
+      if (!book || seen.has(id)) continue
+      seen.add(id)
+      ordered.push(book)
+    }
+    for (const book of this.data.books) {
+      if (!seen.has(book.id)) ordered.push(book)
+    }
+    this.data.books = ordered
+    await this.saveNow()
+  }
+
+  async createGroup(name: string): Promise<BookGroup> {
+    const clean = cleanGroupName(name)
+    this.assertUniqueGroupName(clean)
+    const group: BookGroup = { id: randomUUID(), name: clean, createdAt: Date.now() }
+    this.data.groups.push(group)
+    await this.saveNow()
+    return group
+  }
+
+  async renameGroup(id: string, name: string): Promise<BookGroup> {
+    const group = this.data.groups.find((item) => item.id === id)
+    if (!group) throw new Error('分组不存在')
+    const clean = cleanGroupName(name)
+    this.assertUniqueGroupName(clean, id)
+    group.name = clean
+    await this.saveNow()
+    return group
+  }
+
+  async removeGroup(id: string): Promise<void> {
+    if (!this.data.groups.some((group) => group.id === id)) return
+    this.data.groups = this.data.groups.filter((group) => group.id !== id)
+    for (const book of this.data.books) {
+      if (book.groupId === id) book.groupId = null
+    }
+    await this.saveNow()
+  }
+
+  async setBookGroup(ids: string[], groupId: string | null): Promise<void> {
+    if (groupId && !this.data.groups.some((group) => group.id === groupId)) {
+      throw new Error('分组不存在')
+    }
+    const wanted = new Set(ids)
+    for (const book of this.data.books) {
+      if (wanted.has(book.id)) book.groupId = groupId
+    }
+    await this.saveNow()
+  }
+
+  private assertUniqueGroupName(name: string, exceptId?: string): void {
+    const duplicate = this.data.groups.some(
+      (group) => group.id !== exceptId && group.name.localeCompare(name, 'zh-Hans-CN', { sensitivity: 'accent' }) === 0
+    )
+    if (duplicate) throw new Error('已经存在同名分组')
   }
 
   book(id: string): Book | undefined {
@@ -211,7 +282,31 @@ function normalizeAnnotation(value: unknown): Annotation {
   }
 }
 
-function normalizeBook(value: unknown): Book {  const book = value as Partial<Book>
+function cleanGroupName(name: string): string {
+  const clean = String(name ?? '').trim().replace(/\s+/g, ' ')
+  if (!clean) throw new Error('分组名称不能为空')
+  if (clean.length > 24) throw new Error('分组名称不能超过 24 个字')
+  return clean
+}
+
+function normalizeGroups(value: unknown): BookGroup[] {
+  if (!Array.isArray(value)) return []
+  const groups: BookGroup[] = []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const candidate = item as Partial<BookGroup>
+    const id = typeof candidate.id === 'string' ? candidate.id : ''
+    const name = typeof candidate.name === 'string' ? candidate.name.trim() : ''
+    if (!id || !name || seen.has(id)) continue
+    seen.add(id)
+    groups.push({ id, name: name.slice(0, 24), createdAt: Number(candidate.createdAt ?? Date.now()) })
+  }
+  return groups
+}
+
+function normalizeBook(value: unknown, validGroupIds?: Set<string>): Book {
+  const book = value as Partial<Book>
   return {
     id: String(book.id ?? ''),
     title: String(book.title ?? '未命名'),
@@ -221,6 +316,10 @@ function normalizeBook(value: unknown): Book {  const book = value as Partial<Bo
     fileName: String(book.fileName ?? ''),
     addedAt: Number(book.addedAt ?? Date.now()),
     lastOpenedAt: Number(book.lastOpenedAt ?? 0),
+    groupId:
+      typeof book.groupId === 'string' && book.groupId && (!validGroupIds || validGroupIds.has(book.groupId))
+        ? book.groupId
+        : null,
     progress: {
       cfi: String(book.progress?.cfi ?? ''),
       percent: Number(book.progress?.percent ?? 0),

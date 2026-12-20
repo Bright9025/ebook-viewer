@@ -4,6 +4,7 @@ import type {
   AnnotationStyle,
   AppSettings,
   Book,
+  BookGroup,
   Bookmark,
   CustomFont,
   ExportMode,
@@ -30,6 +31,11 @@ export interface LibraryApi {
   touch(id: string): Promise<void>
   export(id: string, targetPath?: string, mode?: ExportMode): Promise<string | null>
   exportMany(ids: string[], mode?: ExportMode, targetFolder?: string): Promise<string[]>
+  reorder(ids: string[]): Promise<Book[]>
+  createGroup(name: string): Promise<BookGroup>
+  renameGroup(id: string, name: string): Promise<BookGroup>
+  removeGroup(id: string): Promise<void>
+  setBookGroup(ids: string[], groupId: string | null): Promise<Book[]>
 }
 
 export interface FontsApi {

@@ -8,6 +8,7 @@ import type {
   AppSettings,
   AppTheme,
   Book,
+  BookGroup,
   Bookmark,
   ProgressPayload,
   ReadingProgress,
@@ -18,6 +19,7 @@ import { isNight } from '../lib/solar'
 
 export const useAppStore = defineStore('app', () => {
   const books = ref<Book[]>([])
+  const groups = ref<BookGroup[]>([])
   const settings = ref<AppSettings>(JSON.parse(JSON.stringify(defaultSettings)) as AppSettings)
   const bookmarks = ref<Bookmark[]>([])
   const annotations = ref<Annotation[]>([])
@@ -108,6 +110,7 @@ export const useAppStore = defineStore('app', () => {
       initPromise = (async () => {
         const data = await window.api.library.list()
         books.value = data.books
+        groups.value = data.groups
         settings.value = data.settings
         bookmarks.value = data.bookmarks
         annotations.value = data.annotations
@@ -249,8 +252,36 @@ export const useAppStore = defineStore('app', () => {
   async function refreshReadingData(): Promise<void> {
     const data = await window.api.library.list()
     books.value = data.books
+    groups.value = data.groups
     bookmarks.value = data.bookmarks
     annotations.value = data.annotations
+  }
+
+  async function reorderBooks(ids: string[]): Promise<void> {
+    books.value = await window.api.library.reorder(ids)
+  }
+
+  async function createGroup(name: string): Promise<BookGroup> {
+    const group = await window.api.library.createGroup(name)
+    groups.value = [...groups.value, group]
+    return group
+  }
+
+  async function renameGroup(id: string, name: string): Promise<BookGroup> {
+    const group = await window.api.library.renameGroup(id, name)
+    groups.value = groups.value.map((item) => (item.id === id ? group : item))
+    return group
+  }
+
+  async function removeGroup(id: string): Promise<void> {
+    await window.api.library.removeGroup(id)
+    groups.value = groups.value.filter((group) => group.id !== id)
+    books.value = books.value.map((book) => (book.groupId === id ? { ...book, groupId: null } : book))
+  }
+
+  async function setBookGroup(ids: string[], groupId: string | null): Promise<void> {
+    const next = await window.api.library.setBookGroup([...ids], groupId)
+    books.value = next
   }
 
   function bookById(id: string): Book | undefined {
@@ -259,6 +290,7 @@ export const useAppStore = defineStore('app', () => {
 
   return {
     books,
+    groups,
     settings,
     bookmarks,
     annotations,
@@ -273,6 +305,11 @@ export const useAppStore = defineStore('app', () => {
     setLocalProgress,
     addBookLocal,
     refreshReadingData,
+    reorderBooks,
+    createGroup,
+    renameGroup,
+    removeGroup,
+    setBookGroup,
     removeBookLocal,
     touchLocal,
     bookmarksFor,
