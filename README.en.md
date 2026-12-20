@@ -12,8 +12,11 @@ A focused local EPUB reader with a library, table of contents, bookmarks, light/
 
 ## 🆕 What's New in v1.0.6
 
+- **Data split by category**: `books.json` (library/covers/groups/order), `settings.json` (preferences), `annotations.json` (annotations), `bookmarks.json` (bookmarks) and `progress.json` (reading progress/last opened) are written atomically and independently.
+- Changing settings touches only `settings.json`, adding an annotation only `annotations.json`, bookmarks only `bookmarks.json`, and page progress only `progress.json`—no more rewriting the whole library and covers.
+- A corrupt file is backed up and falls back only for its own category; the legacy single `data.json` is split on first launch and kept as `data.v1.backup.json`.
 - **Library data back in the install directory**: books, settings, EPUB files, fonts, groups and progress live in `<install directory>\data\`; the disposable Chromium profile lives separately in `%LOCALAPPDATA%\Ebook Viewer\chromium\`.
-- **Updates preserve the library**: the NSIS updater backs up `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before upgrading and restores it after installing the new program files. Auto-updates always install back into the current program directory.
+- **Updates preserve the library**: the NSIS updater backs up `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before upgrading and restores it after installing the new program files. Auto-updates always install back into the current program directory. Installer and first-launch legacy migration handle the split files.
 - **Two migration paths**: the installer's `customInstall` migrates legacy `%LOCALAPPDATA%\Ebook Viewer\` data into `<install directory>\data\`, and the app also has a first-launch fallback migration that never overwrites newer install-directory data.
 - **Bookshelf groups and manual order**: groups, bulk moves and drag sorting; Settings can enable “Allow a book in multiple groups”.
 - **Chinese quotes**: optionally display “ ” as 「 」 without modifying the EPUB.
@@ -188,7 +191,7 @@ For a GitHub Release, upload the installer, portable zip, `latest.yml` and `.blo
 | `Ctrl+Shift+M` | Toggle stealth mode globally |
 | Double-click the stealth window | Exit stealth mode and return to the main window |
 
-If a hotkey is occupied by another application, the settings panel reports it. Hotkeys can be changed in `settings.hotkeys` inside `data.json`.
+If a hotkey is occupied by another application, the settings panel reports it. Hotkeys can be changed in `hotkeys` inside `settings.json`.
 
 ## 🗂️ Data Location
 
@@ -199,20 +202,26 @@ The book store lives in `data/` inside the program directory; disposable Chromiu
 - Portable: `<extracted directory>\data\`
 - Chromium profile: `%LOCALAPPDATA%\Ebook Viewer\chromium\` (safe to rebuild; no library data)
 
-Contents:
+Contents (from v1.0.6 data is split by category):
 
-- `data.json` – library, settings, bookmarks, reading progress, groups and manual order
+- `books.json` – book metadata, covers, groups, memberships and manual order
+- `settings.json` – theme, fonts, annotation colors, typography, hotkeys and the multiple-groups switch
+- `annotations.json` – all annotations
+- `bookmarks.json` – all bookmarks
+- `progress.json` – CFI, percentage, chapter, sentence, last-opened time and lastBookId per book
+- `update-state.json` – pending-update state
 - `books/` – imported EPUB copies
 - `fonts/` – imported local reading fonts
 - `exports/` – fallback destination when a selected export folder is blocked
-- `update-state.json` – pending-update state
+
+A legacy single `data.json` is split into these files on first launch and kept as `data.v1.backup.json`. Each file is written atomically and independently: changing settings writes only `settings.json`, annotations only `annotations.json`, bookmarks only `bookmarks.json`, and reading progress only `progress.json`; one corrupted file cannot reset the other categories.
 
 **How updates preserve `data/`**
 
-1. NSIS `customInit` backs up `data.json`, `update-state.json`, `books/`, `fonts/` and `exports/` from `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before the old uninstaller runs.
+1. NSIS `customInit` backs up `books.json`, `settings.json`, `annotations.json`, `bookmarks.json`, `progress.json`, `update-state.json` and a legacy `data.json`, plus `books/`, `fonts/` and `exports/`, from `<install directory>\data\` to `%LOCALAPPDATA%\Ebook Viewer\update-backup\` before the old uninstaller runs.
 2. The old uninstaller removes the install directory.
 3. After the new program files are installed, `customInstall` restores `<install directory>\data\` from the backup and removes the backup.
-4. When there was no install-directory store before the update (upgrading from v1.0.3–v1.0.5), `customInstall` migrates `data.json`, `books/`, `fonts/`, `exports/` and `update-state.json` from `%LOCALAPPDATA%\Ebook Viewer\` into `<install directory>\data\` (excluding the `chromium/` cache).
+4. When there was no install-directory store before the update (upgrading from v1.0.3–v1.0.5), `customInstall` migrates the store files (legacy `data.json` or the split files), `books/`, `fonts/`, `exports/` and `update-state.json` from `%LOCALAPPDATA%\Ebook Viewer\` into `<install directory>\data\` (excluding the `chromium/` cache).
 5. Automatic updates always install into the current program directory; manual overwrite updates copy only program files and leave `data/` untouched.
 
 The app's first launch also has a fallback migration from the old `%LOCALAPPDATA%\Ebook Viewer\` store: it copies when the install-directory store is missing or older, and never overwrites newer install-directory data. After a successful installer migration the fallback is a no-op.
@@ -231,7 +240,7 @@ Override the location with the `EBOOK_USER_DATA` environment variable (for tests
 - **Custom fonts** – Imported fonts are copied into local `fonts/` and served through the `app-font://` protocol without network access.
 - **Desktop color sampling** – The main process captures the desktop rectangle under the stealth window. The renderer draws a separate per-character text layer and samples the background in the vertical gaps above and below each line, then computes an ink color for every character.
 - **Automatic updates** – Installed builds use `electron-updater` to check GitHub Releases; both download and install require user confirmation. Update metadata is generated from the electron-builder GitHub publish config.
-- **Local storage** – The main process owns `data.json` and `books/`; nothing leaves the machine.
+- **Local storage** – The main process maintains `books.json`, `settings.json`, `annotations.json`, `bookmarks.json`, `progress.json` and `books/`; nothing leaves the machine.
 
 ## 🧱 Tech Stack
 
@@ -266,7 +275,7 @@ The interaction follows the core flow in the W3C [EPUB Annotations Use Cases and
 - Each annotation stores its CFI, quote, chapter, progress, color and style; click annotated text to edit its note/color/style or delete it.
 - Highlights, underlines and wavy underlines use the CSS Custom Highlight API, so they cover only the selected text rather than whole lines.
 - The top-bar **Annotations** button opens a sidebar with all annotations, jump targets and delete actions.
-- Notes are plain text and stored locally in `data.json`. Annotation threads and image annotations are not included in this version.
+- Notes are plain text and stored locally in `annotations.json`. Annotation threads and image annotations are not included in this version.
 
 ## 📤 Two Export Modes
 

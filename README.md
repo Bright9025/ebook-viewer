@@ -12,8 +12,11 @@
 
 ## 🆕 v1.0.6 更新
 
+- **数据按类别拆分文件**：`books.json`（书库/封面/分组/排序）、`settings.json`（设置）、`annotations.json`（批注）、`bookmarks.json`（书签）、`progress.json`（阅读进度/最近阅读）各自独立原子写入。
+- 修改设置只写 `settings.json`，新增批注只写 `annotations.json`，书签只写 `bookmarks.json`，翻页只写 `progress.json`，避免重写整份书库和封面。
+- 某个数据文件损坏只备份并回退该类别，不会连带清空其他数据；旧版单文件 `data.json` 首次启动自动拆分并保留为 `data.v1.backup.json`。
 - **数据放回安装目录**：书库、设置、书籍、字体、分组和进度保存在 `<安装目录>\data\`；Chromium 缓存独立放在 `%LOCALAPPDATA%\Ebook Viewer\chromium\`。
-- **更新不再覆盖书库**：NSIS 更新前把 `<安装目录>\data\` 备份到 `%LOCALAPPDATA%\Ebook Viewer\update-backup\`，安装新程序后再恢复；自动更新固定安装回当前程序目录。
+- **更新不再覆盖书库**：NSIS 更新前把 `<安装目录>\data\` 备份到 `%LOCALAPPDATA%\Ebook Viewer\update-backup\`，安装新程序后再恢复；自动更新固定安装回当前程序目录；安装器和首次启动迁移同步支持拆分文件。
 - **旧数据双重迁移**：安装器 `customInstall` 会把旧的 `%LOCALAPPDATA%\Ebook Viewer\` 数据迁移到 `<安装目录>\data\`；应用首次启动还会做一次兜底迁移（目标已有更新数据时不覆盖）。
 - **书架分组与手动排序**：支持分组、批量移动、手动拖拽排序；设置中可开启「允许一本书加入多个分组」。
 - **中文引号**：设置中可把 “ ” 显示为 「 」；只影响显示，不修改 EPUB。
@@ -188,7 +191,7 @@ release/
 | `Ctrl+Shift+M` | 全局开关摸鱼模式 |
 | 双击摸鱼窗 | 退出摸鱼模式并回到主窗口 |
 
-热键被其他程序占用时，设置面板会给出提示；可在 `data.json` 的 `settings.hotkeys` 中修改。
+热键被其他程序占用时，设置面板会给出提示；可在 `settings.json` 的 `hotkeys` 中修改。
 
 ## 🗂️ 数据位置
 
@@ -199,23 +202,29 @@ release/
 - 解压版：`<解压目录>\data\`
 - Chromium 配置：`%LOCALAPPDATA%\Ebook Viewer\chromium\`（可重建，不承载业务数据）
 
-其中：
+其中（v1.0.6 起数据按类别分文件保存）：
 
-- `data.json`：书库、设置、书签、阅读进度、分组、手动排序
+- `books.json`：书籍元数据、封面、分组、分组成员、手动排序
+- `settings.json`：主题、字体、标注颜色、排版、快捷键、多分组开关
+- `annotations.json`：全部批注
+- `bookmarks.json`：全部书签
+- `progress.json`：每本书的 CFI、百分比、章节、句子、最近阅读时间、lastBookId
+- `update-state.json`：更新提示状态
 - `books/`：导入时复制的 EPUB 文件
 - `fonts/`：导入的本地阅读字体
 - `exports/`：导出目录被系统权限拦截时的回退位置
-- `update-state.json`：更新提示状态
+
+旧版单文件 `data.json` 在首次启动时会自动拆分到上述文件，并保留为 `data.v1.backup.json`。每个文件独立原子写入：修改设置只写 `settings.json`，批注只写 `annotations.json`，书签只写 `bookmarks.json`，翻页进度只写 `progress.json`，某个文件损坏不会连带清空其他数据。
 
 **更新时如何保留 `data/`**
 
 1. NSIS `customInit` 在旧版本卸载前，把 `<安装目录>\data\` 中的
-   `data.json`、`update-state.json`、`books/`、`fonts/`、`exports/` 备份到
-   `%LOCALAPPDATA%\Ebook Viewer\update-backup\`；
+   `books.json`、`settings.json`、`annotations.json`、`bookmarks.json`、`progress.json`、`update-state.json`
+   以及旧版 `data.json` 备份到 `%LOCALAPPDATA%\Ebook Viewer\update-backup\`；
 2. 旧版卸载器删除安装目录；
 3. 新版程序文件安装完成后，`customInstall` 从备份恢复 `<安装目录>\data\`，再删除备份；
 4. 如果更新前没有安装目录数据（从 v1.0.3–v1.0.5 升级），`customInstall` 把旧的
-   `%LOCALAPPDATA%\Ebook Viewer\` 中的 `data.json`、`books/`、`fonts/`、`exports/`、`update-state.json`
+   `%LOCALAPPDATA%\Ebook Viewer\` 中的书库数据文件（旧版 `data.json` 或新版拆分文件）、`books/`、`fonts/`、`exports/`
    迁移到 `<安装目录>\data\`（不含 `chromium/` 缓存）；
 5. 自动更新始终安装回当前程序目录；手动覆盖更新只复制程序文件，不会动 `data/`。
 
@@ -235,7 +244,7 @@ release/
 - **自定义字体**：导入的字体复制到本地 `fonts/`，通过 `app-font://` 协议加载，不依赖网络。
 - **桌面取色**：主进程按摸鱼窗矩形截取桌面，渲染进程在独立文本层中逐字渲染，并在每个字所在行的上下留白处采样局部背景，逐字计算颜色。
 - **自动更新**：安装版通过 `electron-updater` 检查 GitHub Releases，下载和安装都需要用户确认；更新器元数据由 electron-builder 的 GitHub publish 配置生成。
-- **本地存储**：主进程维护 `data.json` 与 `books/`，所有数据留在本机。
+- **本地存储**：主进程按类别维护 `books.json`、`settings.json`、`annotations.json`、`bookmarks.json`、`progress.json` 与 `books/`，所有数据留在本机。
 
 ## 🧱 技术栈
 
@@ -270,7 +279,7 @@ release/
 - 标注记录 CFI、原文片段、章节、进度、颜色和样式，点击标注文字可重新编辑笔记 / 颜色 / 样式或删除；
 - 高亮、下划线和下波浪线统一通过 CSS Custom Highlight API 渲染，避免 SVG 高亮矩形超出文字；
 - 顶部「标注」按钮打开侧栏，可查看全部标注、跳转到标注位置、删除标注；
-- 笔记为纯文本，保存在本机 `data.json`；当前版本不包含批注线程和图片标注。
+- 笔记为纯文本，保存在本机 `annotations.json`；当前版本不包含批注线程和图片标注。
 
 ## 📤 两种导出方式
 
